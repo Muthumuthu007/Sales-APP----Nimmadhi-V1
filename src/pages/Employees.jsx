@@ -1,5 +1,5 @@
 import {locationOptions} from '../utils/locationScope';
-import {employeeOutlets,employeeAtOutlet,mapEmployeeLocations,locationId} from '../utils/employeeLocations';
+import {employeeOutlets,employeeAtOutlet,mapEmployeeLocations,locationId,employeeTransferOptions} from '../utils/employeeLocations';
 import EmployeePasswordReset from '../components/EmployeePasswordReset';
 import EmployeeBankEditor from '../components/EmployeeBankEditor';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
@@ -72,15 +72,15 @@ const Employees = () => {
         <header><h3>{row.name || 'Unnamed employee'}</h3><span className={`employee-directory-status ${row.isActive===false?'is-inactive':''}`}>{row.isActive===false?'Inactive':'Active'}</span></header>
         <p className="employee-directory-location">{row.locationName} · {row.outletName} ({row.outletId})</p>
         <dl><div><dt>Login username</dt><dd>{row.phone || '—'}</dd></div><div><dt>Role</dt><dd>{row.role || '—'}</dd></div><div><dt>Work type</dt><dd>{row.workType==='FIELD'?'Field work':'Demonstrative employee'}</dd></div><div><dt>Salary model</dt><dd>{row.salary?.salaryModel || row.salaryModel || '—'}</dd></div><div><dt>Created</dt><dd>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'—'}</dd></div></dl>
-        <footer><Button variant="secondary" onClick={()=>setPasswordEmployee(row)}>Reset password</Button><Button variant="secondary" onClick={()=>setBankEmployee(row)}>Edit bank details</Button><Button variant="secondary" onClick={()=>{setTransferError('');setDestination('');setTransferEmployee(row);}}>Reassign outlet</Button></footer>
+        <footer><Button variant="secondary" onClick={()=>setPasswordEmployee(row)}>Reset password</Button><Button variant="secondary" onClick={()=>setBankEmployee(row)}>Edit bank details</Button><Button variant="secondary" onClick={()=>{setTransferError('');setDestination('');setTransferEmployee(row);}}>Reassign outlet / godown</Button></footer>
       </article>)}</div>:<p>No employees found for the selected location and outlet.</p>}
     </CardContent></Card>
     {passwordEmployee&&<EmployeePasswordReset employee={passwordEmployee} onClose={()=>setPasswordEmployee(null)} onSaved={message=>{setSuccess(message);setPasswordEmployee(null);}}/>}
     <EmployeeBankEditor employee={bankEmployee} onClose={()=>setBankEmployee(null)} onSaved={message=>{setSuccess(message);setBankEmployee(null);load();}}/>
     <Modal isOpen={Boolean(transferEmployee)} onClose={() => !transferring && setTransferEmployee(null)} title="Reassign employee">
-      <p>Move <strong>{transferEmployee?.name}</strong> from <strong>{`${transferEmployee?.outletName} (${transferEmployee?.outletId})`}</strong> to another outlet.</p>
-      <Select label="Destination outlet" value={destination} onChange={(event) => setDestination(event.target.value)} disabled={transferring} options={[{value:'',label:'Choose destination outlet'},...outlets.filter(outlet=>locationId(outlet)!==transferEmployee?.outletId).map(outlet=>({value:locationId(outlet),label:`${outlet.outletName || outlet.name} (${locationId(outlet)})`}))]} />
-      <p>Login credentials, role and salary settings are retained. Past attendance stays at the original outlet. The employee must sign in again.</p>
+      <p>Move <strong>{transferEmployee?.name}</strong> from <strong>{`${transferEmployee?.outletName} (${transferEmployee?.outletId})`}</strong> to another outlet or godown.</p>
+      <Select label="Destination outlet / godown" value={destination} onChange={(event) => setDestination(event.target.value)} disabled={transferring} options={[{value:'',label:'Choose outlet or godown'},...employeeTransferOptions(outlets,transferEmployee?.outletId)]} />
+      <p>Login credentials, role and salary settings are retained. Past attendance stays at the original location. The employee must sign in again.</p>
       {transferError && <p role="alert">{transferError}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
         <Button variant="secondary" onClick={() => setTransferEmployee(null)} disabled={transferring}>Cancel</Button>

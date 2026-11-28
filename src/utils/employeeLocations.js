@@ -14,3 +14,6 @@ export function combineEmployeeIncentives(reports){
  for(const report of reports){for(const field of ['incentivePool','matchedQuantity','unmatchedQuantity'])sales[field]+=Number(report?.sales?.[field] || 0);sales.unmatchedProducts.push(...(report?.sales?.unmatchedProducts || []));eligiblePresentDays+=Number(report?.attendance?.eligiblePresentDays || 0);}
  return {sales,attendance:{eligiblePresentDays}};
 }
+export function employeeTransferOptions(outlets,currentId){
+ return outlets.filter(outlet=>locationId(outlet)!==currentId && (!outlet.locationType || ['OUTLET','GODOWN'].includes(outlet.locationType))).map(outlet=>({value:locationId(outlet),label:`${outlet.locationType==='GODOWN' || outlet.outletType==='GODOWN'?'Godown':'Outlet'} · ${outlet.outletName || outlet.name || locationId(outlet)} (${locationId(outlet)})`}));
+}
