@@ -8,7 +8,7 @@ import './Employees.css';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Input';
-import { fetchManagerEmployees, fetchOutlets, reassignEmployee } from '../api/employees';
+import { fetchManagerEmployees, fetchOutlets, reassignEmployee, updateEmployeeWorkType } from '../api/employees';
 import { LoadingState, ErrorState } from '../components/ui/StateContainers';
 
 const Employees = () => {
@@ -26,6 +26,38 @@ const Employees = () => {
   const [transferring, setTransferring] = useState(false);
   const [transferError, setTransferError] = useState('');
   const [success, setSuccess] = useState('');
+  const [workTypeEmployee, setWorkTypeEmployee] = useState(null);
+  const [workType, setWorkType] = useState('OFFICE');
+  const [savingWorkType, setSavingWorkType] = useState(false);
+  const [workTypeError, setWorkTypeError] = useState('');
+
+  const openWorkTypeEditor = (employee) => {
+    setWorkTypeEmployee(employee);
+    setWorkType(employee.workType === 'FIELD' ? 'FIELD' : 'OFFICE');
+    setWorkTypeError('');
+  };
+
+  const saveWorkType = async (event) => {
+    event.preventDefault();
+    if (!workTypeEmployee || savingWorkType) return;
+    const { empId, outletId, name } = workTypeEmployee;
+    const previousWorkType = workTypeEmployee.workType === 'FIELD' ? 'FIELD' : 'OFFICE';
+    if (workType === previousWorkType) return;
+    setSavingWorkType(true);
+    setWorkTypeError('');
+    setSuccess('');
+    try {
+      await updateEmployeeWorkType(empId, outletId, workType, previousWorkType);
+      setWorkTypeEmployee(null);
+      setSuccess(`Work type updated for ${name}.`);
+      await load();
+    } catch (err) {
+      setWorkTypeError(err.response?.data?.error || 'Unable to save employee work type.');
+    } finally {
+      setSavingWorkType(false);
+    }
+  };
+
   const confirmTransfer = async () => {
     if (!transferEmployee || !destination || destination === transferEmployee.outletId) return;
     setTransferring(true); setTransferError(''); setSuccess('');
@@ -72,11 +104,28 @@ const Employees = () => {
         <header><h3>{row.name || 'Unnamed employee'}</h3><span className={`employee-directory-status ${row.isActive===false?'is-inactive':''}`}>{row.isActive===false?'Inactive':'Active'}</span></header>
         <p className="employee-directory-location">{row.locationName} · {row.outletName} ({row.outletId})</p>
         <dl><div><dt>Login username</dt><dd>{row.phone || '—'}</dd></div><div><dt>Role</dt><dd>{row.role || '—'}</dd></div><div><dt>Work type</dt><dd>{row.workType==='FIELD'?'Field work':'Demonstrative employee'}</dd></div><div><dt>Salary model</dt><dd>{row.salary?.salaryModel || row.salaryModel || '—'}</dd></div><div><dt>Created</dt><dd>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'—'}</dd></div></dl>
-        <footer><Button variant="secondary" onClick={()=>setPasswordEmployee(row)}>Reset password</Button><Button variant="secondary" onClick={()=>setBankEmployee(row)}>Edit bank details</Button><Button variant="secondary" onClick={()=>{setTransferError('');setDestination('');setTransferEmployee(row);}}>Reassign outlet / godown</Button></footer>
+        <footer><Button variant="secondary" writeAction onClick={() => openWorkTypeEditor(row)}>Edit work type</Button><Button variant="secondary" onClick={()=>setPasswordEmployee(row)}>Reset password</Button><Button variant="secondary" onClick={()=>setBankEmployee(row)}>Edit bank details</Button><Button variant="secondary" onClick={()=>{setTransferError('');setDestination('');setTransferEmployee(row);}}>Reassign outlet / godown</Button></footer>
       </article>)}</div>:<p>No employees found for the selected location and outlet.</p>}
     </CardContent></Card>
     {passwordEmployee&&<EmployeePasswordReset employee={passwordEmployee} onClose={()=>setPasswordEmployee(null)} onSaved={message=>{setSuccess(message);setPasswordEmployee(null);}}/>}
     <EmployeeBankEditor employee={bankEmployee} onClose={()=>setBankEmployee(null)} onSaved={message=>{setSuccess(message);setBankEmployee(null);load();}}/>
+    <Modal isOpen={Boolean(workTypeEmployee)} onClose={() => !savingWorkType && setWorkTypeEmployee(null)} title="Edit work type">
+      <form onSubmit={saveWorkType}>
+        <p>Choose the work type for <strong>{workTypeEmployee?.name}</strong>.</p>
+        <Select label="Work type" value={workType} onChange={(event) => setWorkType(event.target.value)} disabled={savingWorkType} options={[
+          { value: 'OFFICE', label: 'Demonstrative employee' },
+          { value: 'FIELD', label: 'Field work employee' },
+        ]} />
+        <p>{workType === 'FIELD' ? 'Attendance requires a selfie and live location.' : 'Attendance requires a selfie within 100 metres of the assigned location.'}</p>
+        {workTypeError && <p role="alert">{workTypeError}</p>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+          <Button type="button" variant="secondary" onClick={() => setWorkTypeEmployee(null)} disabled={savingWorkType}>Cancel</Button>
+          <Button type="submit" disabled={savingWorkType || workType === (workTypeEmployee?.workType === 'FIELD' ? 'FIELD' : 'OFFICE')}>
+            {savingWorkType ? 'Saving…' : 'Save work type'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
     <Modal isOpen={Boolean(transferEmployee)} onClose={() => !transferring && setTransferEmployee(null)} title="Reassign employee">
       <p>Move <strong>{transferEmployee?.name}</strong> from <strong>{`${transferEmployee?.outletName} (${transferEmployee?.outletId})`}</strong> to another outlet or godown.</p>
       <Select label="Destination outlet / godown" value={destination} onChange={(event) => setDestination(event.target.value)} disabled={transferring} options={[{value:'',label:'Choose outlet or godown'},...employeeTransferOptions(outlets,transferEmployee?.outletId)]} />

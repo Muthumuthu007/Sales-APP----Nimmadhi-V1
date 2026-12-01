@@ -15,6 +15,9 @@ const EmployeeAttendance = () => {
   const [error, setError] = useState('');
   const [camera, setCamera] = useState(false);
   const [coords, setCoords] = useState(null);
+  const [shortShiftConfirmed, setShortShiftConfirmed] = useState(false);
+  const [serverShortShift, setServerShortShift] = useState(false);
+  const [clockNow, setClockNow] = useState(Date.now());
   const streamRef = useRef(null);
   const videoRef = useRef(null);
   const stop = () => { streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null; setCamera(false); };
@@ -26,9 +29,13 @@ const EmployeeAttendance = () => {
   }, [outletId]);
   useEffect(() => { refresh(); return () => streamRef.current?.getTracks().forEach(track => track.stop()); }, [refresh]);
   useEffect(() => { if (camera && videoRef.current) videoRef.current.srcObject = streamRef.current; }, [camera]);
+  useEffect(() => { const timer = setInterval(() => setClockNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
   const active = record?.attendanceStatus === 'ACTIVE';
+  const elapsedSeconds = active && record?.openingAt ? Math.max(0, Math.floor((clockNow - Date.parse(record.openingAt)) / 1000)) : null;
+  const shortShift = active && (serverShortShift || (elapsedSeconds != null && elapsedSeconds < 36000));
   const closed = Boolean(record?.closingAt && record?.date === indiaDate());
   const start = async () => {
+    setShortShiftConfirmed(false); setServerShortShift(false); setClockNow(Date.now());
     setBusy(true); setError('');
     try {
       const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
@@ -40,6 +47,7 @@ const EmployeeAttendance = () => {
   };
   const submit = async () => {
     if (!videoRef.current?.videoWidth || !coords) { setError('Wait for the camera to be ready.'); return; }
+    if (shortShift && !shortShiftConfirmed) { setError('Confirm the salary warning before closing attendance.'); return; }
     setBusy(true); setError('');
     try {
       const canvas = document.createElement('canvas');
@@ -48,9 +56,13 @@ const EmployeeAttendance = () => {
       const photo = canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
       // Refresh GPS at capture time rather than reusing an earlier position.
       const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
-      await api.post('/outlet/attendance/selfie', { phone: username, outletId, latitude: position.coords.latitude, longitude: position.coords.longitude, photo, action: active ? 'CLOSING' : 'OPENING', ...(active ? { date: record.date } : {}) });
+      await api.post('/outlet/attendance/selfie', { phone: username, outletId, latitude: position.coords.latitude, longitude: position.coords.longitude, photo, action: active ? 'CLOSING' : 'OPENING', ...(active ? { date: record.date, acknowledgeShortShift: shortShiftConfirmed } : {}) });
       stop(); await refresh();
-    } catch (err) { stop(); setError(err.response?.data?.error || err.message || 'Unable to save attendance. Refresh and try again.'); }
+    } catch (err) {
+      if (err.response?.data?.requiresShortShiftConfirmation) { setServerShortShift(true); setShortShiftConfirmed(false); }
+      else { stop(); }
+      setError(err.response?.data?.error || err.message || 'Unable to save attendance. Refresh and try again.');
+    }
     finally { setBusy(false); }
   };
   const hours = record?.workedSeconds == null ? '—' : `${Math.floor(record.workedSeconds / 3600)}h ${Math.floor(record.workedSeconds % 3600 / 60)}m`;
@@ -68,7 +80,9 @@ const EmployeeAttendance = () => {
         <div className={`employee-attendance-metric ${record?.checkOut ? 'is-complete' : ''}`}><span className="employee-attendance-metric-icon"><LogOut size={21} /></span><span className="employee-attendance-label">Closing</span><strong>{record?.checkOut || '—'}</strong><small>{record?.checkOut ? 'Attendance completed' : 'Record before you leave'}</small></div>
         <div className="employee-attendance-metric"><span className="employee-attendance-metric-icon"><Clock3 size={21} /></span><span className="employee-attendance-label">Hours worked</span><strong>{hours}</strong><small>{record?.workedSeconds == null ? 'Calculated after closing' : 'Opening to closing'}</small></div>
       </div>
-      {camera ? <div className="employee-attendance-capture"><div className="employee-attendance-camera-title"><Camera size={18} /><h3>{active ? 'Closing selfie' : 'Opening selfie'}</h3></div><p>Keep your face centred and clearly visible.</p><video ref={videoRef} autoPlay playsInline muted /><div className="employee-attendance-capture-actions"><Button onClick={submit} disabled={busy}><Camera size={17} />{busy ? 'Saving attendance…' : `Capture & save ${active ? 'closing' : 'opening'}`}</Button><Button variant="secondary" onClick={stop} disabled={busy}>Cancel</Button></div></div> : <div className="employee-attendance-next"><div><h3>{closed ? 'Your attendance is complete' : active ? 'You’re checked in' : 'Start your working day'}</h3><p>{closed ? 'Both attendance records have been saved.' : active ? 'Record your closing attendance before you leave.' : 'Your opening time is saved when you capture your selfie.'}</p></div><Button onClick={start} disabled={busy || !record || closed}>{closed ? <CheckCircle2 size={18} /> : <Camera size={18} />}{busy ? 'Please wait…' : closed ? 'Completed today' : active ? 'Close attendance' : 'Open attendance'}</Button></div>}
+      {active && record.openingOutletId && record.openingOutletId !== outletId && <p role="status">This shift was opened at {record.openingOutletId}. Closing here continues the same shift from its original opening time.</p>}
+      {shortShift && <div className="employee-attendance-warning" role="alert">You have worked less than 10 hours. Closing attendance now will reduce your salary.{camera && <label><input type="checkbox" checked={shortShiftConfirmed} onChange={event => setShortShiftConfirmed(event.target.checked)} />I understand and want to close attendance now.</label>}</div>}
+      {camera ? <div className="employee-attendance-capture"><div className="employee-attendance-camera-title"><Camera size={18} /><h3>{active ? 'Closing selfie' : 'Opening selfie'}</h3></div><p>Keep your face centred and clearly visible.</p><video ref={videoRef} autoPlay playsInline muted /><div className="employee-attendance-capture-actions"><Button onClick={submit} disabled={busy || (shortShift && !shortShiftConfirmed)}><Camera size={17} />{busy ? 'Saving attendance…' : `Capture & save ${active ? 'closing' : 'opening'}`}</Button><Button variant="secondary" onClick={stop} disabled={busy}>Cancel</Button></div></div> : <div className="employee-attendance-next"><div><h3>{closed ? 'Your attendance is complete' : active ? 'You’re checked in' : 'Start your working day'}</h3><p>{closed ? 'Both attendance records have been saved.' : active ? 'Record your closing attendance before you leave.' : 'Your opening time is saved when you capture your selfie.'}</p></div><Button onClick={start} disabled={busy || !record || closed}>{closed ? <CheckCircle2 size={18} /> : <Camera size={18} />}{busy ? 'Please wait…' : closed ? 'Completed today' : active ? 'Close attendance' : 'Open attendance'}</Button></div>}
       <div className="employee-attendance-requirements"><span><Camera size={15} />Fresh selfie</span><span><MapPin size={15} />Live location</span><span><ShieldCheck size={15} />Required at opening and closing</span></div>
       {(record?.photoUrl || record?.closingPhotoUrl) && <div className="employee-attendance-evidence"><h3>Today’s selfie records</h3><div>{[['Opening', record.photoUrl, record.checkIn], ['Closing', record.closingPhotoUrl, record.checkOut]].map(([label, url, time]) => url && <figure key={label}><img src={url} alt={`${label} attendance selfie`} /><figcaption><strong>{label}</strong><span>{time}</span></figcaption></figure>)}</div></div>}
     </CardContent></Card>

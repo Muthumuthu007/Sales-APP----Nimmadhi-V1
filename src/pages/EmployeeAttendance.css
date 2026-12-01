@@ -40,3 +40,7 @@
 .employee-attendance-evidence figcaption { display: flex; justify-content: space-between; padding: .6rem .7rem; font-size: .75rem; }
 .employee-attendance-evidence figcaption span { color: var(--color-text-muted); }
 @media(max-width: 640px) { .employee-attendance-card .card-content { padding: 1rem; } .employee-attendance-heading { align-items: flex-start; } .employee-attendance-heading h2 { font-size: 1.5rem; } .employee-attendance-metrics { gap: .5rem; } .employee-attendance-metric { padding: .8rem .6rem; } .employee-attendance-metric strong { font-size: 1.35rem; } .employee-attendance-metric small { font-size: .65rem; } .employee-attendance-next { flex-direction: column; align-items: stretch; } .employee-attendance-next .btn { justify-content: center; } .employee-attendance-requirements { gap: .7rem; } }
+
+.employee-attendance-warning { margin-top: 1rem; padding: 1rem; border: 1px solid #eab308; border-radius: 10px; background: rgba(234,179,8,.08); color: var(--color-text); line-height: 1.5; }
+.employee-attendance-warning label { display: flex; align-items: flex-start; gap: .65rem; margin-top: .75rem; cursor: pointer; }
+.employee-attendance-warning input { width: 18px; height: 18px; flex-shrink: 0; margin-top: .2rem; }

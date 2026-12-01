@@ -94,3 +94,9 @@ export async function fetchEmployeeBank(empId, outletId) {
 export async function updateEmployeeBank(empId, details) {
   return api.patch(`/manager/employees/${encodeURIComponent(empId)}/bank`, details);
 }
+
+export function updateEmployeeWorkType(empId, outletId, workType, previousWorkType) {
+  return api.patch(`/manager/employees/${encodeURIComponent(empId)}/work-type`, {
+    outletId, workType, previousWorkType,
+  });
+}
