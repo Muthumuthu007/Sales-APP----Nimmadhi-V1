@@ -57,8 +57,8 @@ export async function deleteOutlet(outletId) {
   return api.delete(`/outlets/${encodeURIComponent(outletId)}`);
 }
 
-export async function fetchOutletIncentives(outletId, month) {
-  return api.get('/manager/incentives', { params: { outletId, month }, ignoreLocationScope:true });
+export async function fetchOutletIncentives(outletId, month, payroll = false) {
+  return api.get('/manager/incentives', { params: { outletId, month, ...(payroll ? { payroll: 1 } : {}) }, ignoreLocationScope:true });
 }
 
 export async function fetchManagerAttendance(outletId, period, date) {

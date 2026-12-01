@@ -42,6 +42,12 @@ export function travelAllowancePay(monthlyAllowance, attendanceDays) {
   return attendanceSalary(monthlyAllowance, 26, attendanceDays, 0).attendancePay;
 }
 
-export function netSalaryPay({ base = 0, travelPay = 0, ot = 0, allowances = 0, salesIncentive = 0, deductions = 0, esiPfDeduction = 0, advanceRecovery = 0 }) {
-  return Math.round((Number(base) + Number(travelPay) + Number(ot) + Number(allowances) + Number(salesIncentive) - Number(deductions) - Number(esiPfDeduction) - Number(advanceRecovery)) * 100) / 100;
+export function earlyClosingPayDeduction(baseRate, isMonthly, hours) {
+  const ratePaise = BigInt(Math.round(Number(baseRate) * 100));
+  const divisor = isMonthly ? 260n : 10n;
+  return Number((ratePaise * BigInt(hours) * 2n + divisor) / (2n * divisor)) / 100;
+}
+
+export function netSalaryPay({ base = 0, travelPay = 0, ot = 0, allowances = 0, salesIncentive = 0, deductions = 0, esiPfDeduction = 0, advanceRecovery = 0, earlyClosingDeduction = 0 }) {
+  return Math.round((Number(base) + Number(travelPay) + Number(ot) + Number(allowances) + Number(salesIncentive) - Number(deductions) - Number(esiPfDeduction) - Number(advanceRecovery) - Number(earlyClosingDeduction)) * 100) / 100;
 }

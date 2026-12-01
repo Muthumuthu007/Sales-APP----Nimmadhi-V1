@@ -9,6 +9,7 @@ const columns = [
   ['ESI & PF', row => row.esiPfDeduction], ['Sales incentive', row => row.salesIncentive],
   ['Travel allowance paid', row => row.travelPay], ['Other allowances', row => row.allowances],
   ['OT pay', row => row.otPay], ['Other deductions', row => row.deductions],
+  ['Early closing deduction hours', row => row.salaryDeductionHours], ['Early closing pay deduction', row => row.earlyClosingDeduction],
   ['Previous advance', row => row.previousAdvance], ['Advance received', row => row.advanceReceived],
   ['Total advance for month', row => Number(row.previousAdvance || 0) + Number(row.advanceReceived || 0)],
   ['Recovered from this salary month', row => row.advanceRecovery], ['Advance balance after month', row => row.advanceBalance],

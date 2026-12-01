@@ -3,7 +3,7 @@ import {locationOptions} from '../utils/locationScope';
 import {employeeOutlets,employeeAtOutlet,mapEmployeeLocations,combineEmployeeIncentives,locationId} from '../utils/employeeLocations';
 import { bankSalaryReportXml } from '../utils/bankSalaryReport';
 import { salaryReportCsv } from '../utils/salaryReport';
-import { attendanceSalary, salaryCalendar, travelAllowancePay, netSalaryPay } from '../utils/salaryEligibility';
+import { attendanceSalary, salaryCalendar, travelAllowancePay, netSalaryPay, earlyClosingPayDeduction } from '../utils/salaryEligibility';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader } from '../components/ui/Card';
 import { Table } from '../components/ui/Table';
@@ -37,7 +37,7 @@ const Salary = () => {
     try {
       const results=await mapEmployeeLocations(employeeOutlets(outlets,location,outletId),async outlet=>{
         const id=locationId(outlet);
-        const [response,incentives]=await Promise.all([fetchEmployeesWithSalary(id),fetchOutletIncentives(id,month)]);
+        const [response,incentives]=await Promise.all([fetchEmployeesWithSalary(id),fetchOutletIncentives(id,month,true)]);
         const list=Array.isArray(response)?response:(response?.employees || response?.data || []);
         const incentiveByEmployee=new Map((incentives?.employees || []).map(employee=>[employee.empId,employee]));
         const employees=await mapEmployeeLocations(list,async employee=>({...employeeAtOutlet(employee,outlet),incentive:incentiveByEmployee.get(employee.empId) || {},advances:await fetchEmployeeAdvances(employee.empId,id,month)}));
@@ -79,10 +79,12 @@ const Salary = () => {
     const isMonthly = salary.salaryModel === 'MONTHLY';
     const baseRate = isMonthly ? (salary.basicSalary || 0) : (salary.perDayRate || 0);
     const incentive = emp.incentive || {};
-    const presentDays = incentive.presentDays || 0;
+    const presentDays = incentive.payrollPresentDays ?? incentive.presentDays ?? 0;
+    const salaryDeductionHours = incentive.salaryDeductionHours || 0;
     const otHours = 0;
     const calculation = isMonthly ? attendanceSalary(baseRate, 26, presentDays, calendar.sundays) : { dailyRate: baseRate, attendancePay: baseRate * presentDays, sundayPay: 0, paidSundays: 0, absentDays: 0, baseSalary: baseRate * presentDays };
     const base = calculation.baseSalary;
+    const earlyClosingDeduction = earlyClosingPayDeduction(baseRate, isMonthly, salaryDeductionHours);
     const travelPay = travelAllowancePay(salary.monthlyTravelAllowance || 0, presentDays);
     const ot = otHours * (salary.overtimeRate || 0);
     const allowances = salary.allowancesDefault !== undefined && salary.allowancesDefault !== null ? salary.allowancesDefault : 0;
@@ -90,7 +92,7 @@ const Salary = () => {
     const salesIncentive = incentive.salesIncentive || 0;
     const esiPfDeduction = Number(salary.monthlyEsiPfAmount || 0);
     const advanceRecovery = Number(emp.advances?.advanceRecovery || 0);
-    const netSalary = netSalaryPay({ base, travelPay, ot, allowances, salesIncentive, deductions, esiPfDeduction, advanceRecovery });
+    const netSalary = netSalaryPay({ base, travelPay, ot, allowances, salesIncentive, deductions, esiPfDeduction, advanceRecovery, earlyClosingDeduction });
 
     return {
       ...emp,
@@ -101,6 +103,8 @@ const Salary = () => {
       salaryMonth: month,
       monthSundays: calendar.sundays,
       presentDays,
+      salaryDeductionHours,
+      earlyClosingDeduction,
       otHours,
       baseSalary: base,
       otPay: ot,
@@ -136,6 +140,7 @@ const Salary = () => {
     { key: 'baseSalary', label: 'Attendance + Sunday Pay', align: 'right', render: row => money(row.baseSalary) },
     { key: 'salesIncentive', label: 'Sales Incentive', align: 'right', render: (row) => `₹${Number(row.salesIncentive || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
     { key: 'otHours', label: 'OT Hours', align: 'center' },
+    { key: 'earlyClosingDeduction', label: 'Early Closing Deduction', align: 'right', render: row => `${row.salaryDeductionHours}h · ${money(row.earlyClosingDeduction)}` },
     { key: 'esiPfDeduction', label: 'ESI & PF', align: 'right', render: row => money(row.esiPfDeduction) },
     { key: 'previousAdvance', label: 'Previous Advance', align: 'right', render: row => money(row.previousAdvance) },
     { key: 'advanceBalance', label: 'Balance After Month', align: 'right', render: row => money(row.advanceBalance) },
@@ -337,6 +342,7 @@ const Salary = () => {
               <span className="text-muted">Allowances:</span>
               <span>₹{Number(selectedUser.allowances || 0).toLocaleString()}</span>
             </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Early closing deduction:</span><span>{selectedUser.salaryDeductionHours}h · −{money(selectedUser.earlyClosingDeduction)}</span></div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span className="text-muted">Other deductions:</span>
               <span>-₹{Number(selectedUser.deductions || 0).toLocaleString()}</span>
