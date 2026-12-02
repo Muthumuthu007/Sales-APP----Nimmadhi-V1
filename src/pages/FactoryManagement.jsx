@@ -2,6 +2,7 @@ import {ComplimentaryFor} from '../components/OrderContentsColumn';
 import ProductListBlocks from '../components/ProductListBlocks';
 import FactoryDeliveryReturns from '../components/FactoryDeliveryReturns';
 import {sortFactoryDispatchOrders} from '../utils/factoryDispatchDates';
+import {downloadAwaitingDispatchExcel} from '../utils/factoryAwaitingDispatchExcel';
 import {factoryProductName} from '../utils/saleProductName';
 import {factorySchemeDetails} from '../utils/factoryComplimentary';
 import OwnSalesRecords from './OwnSalesRecords';
@@ -9,7 +10,7 @@ import AfterSales from './AfterSales';
 import ProductMrp from '../components/ProductMrp';
 import FactoryPendingPayments from './FactoryPendingPayments';
 import React, {useCallback, useEffect, useState} from 'react';
-import {Factory, RefreshCw} from 'lucide-react';
+import {Download, Factory, RefreshCw} from 'lucide-react';
 import {fetchFactoryManagement, fetchOutlets, dispatchFactoryCustomer} from '../api/manager';
 import {Button} from '../components/ui/Button';
 import {Card, CardContent, CardHeader} from '../components/ui/Card';
@@ -28,6 +29,8 @@ export default function FactoryManagement() {
   const [orderBy,setOrderBy]=useState('DISPATCH_DATE');
   const [sortDirection,setSortDirection]=useState('ASC');
   const [loading,setLoading]=useState(true), [error,setError]=useState('');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const [selected,setSelected]=useState(null), [quantities,setQuantities]=useState({});
   const [dispatchId,setDispatchId]=useState(''), [saving,setSaving]=useState(false), [dispatchError,setDispatchError]=useState('');
   const load=useCallback(async () => {
@@ -51,6 +54,17 @@ export default function FactoryManagement() {
     finally {setSaving(false);}
   };
   const visibleOrders=sortFactoryDispatchOrders(orders.filter(order=>order.status===tab),orderBy,sortDirection);
+  const downloadExcel = async () => {
+    setExportError('');
+    setExporting(true);
+    try {
+      await downloadAwaitingDispatchExcel(visibleOrders, outlets);
+    } catch {
+      setExportError('Unable to download the Excel file. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
   const columns=[
     {key:'displayId',label:'Factory customer order',render:row => row.displayId || row.orderId},
     {key:'outletId',label:'Own outlet / Order source',render:row => <>{outletLabel(row.outletId,outlets)}{row.stallId&&<><br/><strong>Order from stall: {row.stallName || row.stallId}</strong></>}</>},
@@ -78,7 +92,11 @@ export default function FactoryManagement() {
       <Select label="Own outlet" value={outletId} onChange={event => setOutletId(event.target.value)} options={[{value:'',label:'All own outlets'},...outlets.filter(outlet=>String(outlet.outletId).toUpperCase().startsWith('NIM')).map(outlet => ({value:outlet.outletId,label:outletLabel(outlet.outletId,outlets)}))]} />
     </CardContent></Card>
     <div style={{display:'flex',gap:'0.75rem',flexWrap:'wrap'}}>{[['DELIVERY','Delivery & returns'],['PENDING','Awaiting dispatch'],['PARTIALLY_DISPATCHED','Partial dispatch'],['DISPATCHED','Dispatched to customer'],['SALES_RECORDS','Sales Records'],['PAYMENTS','Pending Payments'],['AFTER_SALES','After-sales factory work']].map(([id,label]) => <Button key={id} variant={tab===id ? 'primary':'secondary'} onClick={() => setTab(id)}>{label}{!['PAYMENTS','AFTER_SALES','SALES_RECORDS','DELIVERY'].includes(id) && ` (${orders.filter(order=>order.status===id).length})`}</Button>)}</div>
-    {tab==='DELIVERY' ? loading ? <LoadingState message="Loading delivery & returns…"/> : error ? <ErrorState error={error} onRetry={load}/> : <FactoryDeliveryReturns orders={orders} outlets={outlets} onRefresh={load}/> : tab==='SALES_RECORDS' ? <OwnSalesRecords readOnly outletId={outletId} outlets={outlets}/> : tab==='AFTER_SALES' ? <AfterSales factoryMode /> : tab==='PAYMENTS' ? <FactoryPendingPayments readOnly /> : loading ? <LoadingState message="Loading direct customer orders…" /> : error ? <ErrorState error={error} onRetry={load} /> : <Card><CardContent><div style={{display:'flex',alignItems:'end',gap:'1rem',flexWrap:'wrap',marginBottom:'1rem'}}><Select label="Order by" value={orderBy} onChange={event=>setOrderBy(event.target.value)} options={[{value:'DISPATCH_DATE',label:'Dispatch date'},{value:'ORDER_ID',label:'Order ID'},{value:'CREATED_DATE',label:'Created date'}]}/><Select label="Sort direction" value={sortDirection} onChange={event=>setSortDirection(event.target.value)} options={[{value:'ASC',label:'Ascending — first in first'},{value:'DESC',label:'Descending — last in first'}]}/><span>{visibleOrders.length} {visibleOrders.length===1?'order':'orders'} · {orderBy==='ORDER_ID'?(sortDirection==='DESC'?'Order ID: highest first':'Order ID: lowest first'):orderBy==='CREATED_DATE'?(sortDirection==='DESC'?'Created date: latest first; undated orders last':'Created date: earliest first; undated orders last'):(sortDirection==='DESC'?'Dispatch date: latest first; undated orders last':'Dispatch date: earliest first; undated orders last')}</span></div><Table columns={columns} data={visibleOrders} emptyStateMessage="No direct customer orders in this stage."/></CardContent></Card>}
+    {tab==='DELIVERY' ? loading ? <LoadingState message="Loading delivery & returns…"/> : error ? <ErrorState error={error} onRetry={load}/> : <FactoryDeliveryReturns orders={orders} outlets={outlets} onRefresh={load}/> : tab==='SALES_RECORDS' ? <OwnSalesRecords readOnly outletId={outletId} outlets={outlets}/> : tab==='AFTER_SALES' ? <AfterSales factoryMode /> : tab==='PAYMENTS' ? <FactoryPendingPayments readOnly /> : loading ? <LoadingState message="Loading direct customer orders…" /> : error ? <ErrorState error={error} onRetry={load} /> : <Card><CardContent><div style={{display:'flex',alignItems:'end',gap:'1rem',flexWrap:'wrap',marginBottom:'1rem'}}><Select label="Order by" value={orderBy} onChange={event=>setOrderBy(event.target.value)} options={[{value:'DISPATCH_DATE',label:'Dispatch date'},{value:'ORDER_ID',label:'Order ID'},{value:'CREATED_DATE',label:'Created date'}]}/><Select label="Sort direction" value={sortDirection} onChange={event=>setSortDirection(event.target.value)} options={[{value:'ASC',label:'Ascending — first in first'},{value:'DESC',label:'Descending — last in first'}]}/><span>{visibleOrders.length} {visibleOrders.length===1?'order':'orders'} · {orderBy==='ORDER_ID'?(sortDirection==='DESC'?'Order ID: highest first':'Order ID: lowest first'):orderBy==='CREATED_DATE'?(sortDirection==='DESC'?'Created date: latest first; undated orders last':'Created date: earliest first; undated orders last'):(sortDirection==='DESC'?'Dispatch date: latest first; undated orders last':'Dispatch date: earliest first; undated orders last')}</span>
+      {tab === 'PENDING' && <Button variant="secondary" onClick={downloadExcel} disabled={exporting || !visibleOrders.length}><Download size={16} />{exporting ? 'Preparing Excel…' : 'Download Excel'}</Button>}
+    </div>
+    {tab === 'PENDING' && exportError && <p role="alert">{exportError}</p>}
+    <Table columns={columns} data={visibleOrders} emptyStateMessage="No direct customer orders in this stage."/></CardContent></Card>}
     <Modal isOpen={Boolean(selected)} onClose={() => !saving && setSelected(null)} title={`Factory → Customer · ${selected?.displayId || ''}`}>
       {selected && <div style={{display:'grid',gap:'1rem'}}>
         <strong>{selected.customerName} · {selected.customerPhone}</strong><p>{selected.customerAddress}</p>
