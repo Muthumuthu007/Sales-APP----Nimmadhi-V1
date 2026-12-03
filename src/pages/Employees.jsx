@@ -116,7 +116,7 @@ const Employees = () => {
           { value: 'OFFICE', label: 'Demonstrative employee' },
           { value: 'FIELD', label: 'Field work employee' },
         ]} />
-        <p>{workType === 'FIELD' ? 'Attendance requires a selfie and live location.' : 'Attendance requires a selfie within 100 metres of the assigned location.'}</p>
+        <p>{workType === 'FIELD' ? 'Attendance requires a selfie and can be marked from anywhere.' : 'Attendance requires a selfie within 100 metres of the assigned location.'}</p>
         {workTypeError && <p role="alert">{workTypeError}</p>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
           <Button type="button" variant="secondary" onClick={() => setWorkTypeEmployee(null)} disabled={savingWorkType}>Cancel</Button>

@@ -14,7 +14,6 @@ const EmployeeAttendance = () => {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [camera, setCamera] = useState(false);
-  const [coords, setCoords] = useState(null);
   const [shortShiftConfirmed, setShortShiftConfirmed] = useState(0);
   const [serverClockOffset, setServerClockOffset] = useState(0);
   const [clockNow, setClockNow] = useState(Date.now());
@@ -30,6 +29,7 @@ const EmployeeAttendance = () => {
   useEffect(() => { refresh(); return () => streamRef.current?.getTracks().forEach(track => track.stop()); }, [refresh]);
   useEffect(() => { if (camera && videoRef.current) videoRef.current.srcObject = streamRef.current; }, [camera]);
   useEffect(() => { const timer = setInterval(() => setClockNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
+  const requiresLocation = record?.requiresLocation !== false;
   const active = record?.attendanceStatus === 'ACTIVE';
   const elapsedSeconds = active && record?.openingAt ? Math.max(0, Math.floor((clockNow + serverClockOffset - Date.parse(record.openingAt)) / 1000)) : null;
   const deductionHours = elapsedSeconds == null ? 0 : Math.ceil(Math.max(0, 36000 - elapsedSeconds) / 3600);
@@ -40,15 +40,13 @@ const EmployeeAttendance = () => {
     setShortShiftConfirmed(0); setClockNow(Date.now());
     setBusy(true); setError('');
     try {
-      const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
-      setCoords({ latitude: position.coords.latitude, longitude: position.coords.longitude });
       streamRef.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
       setCamera(true);
-    } catch (err) { stop(); setError(`Camera and live location are required. ${err.message}`); }
+    } catch (err) { stop(); setError(`Camera access is required. ${err.message}`); }
     finally { setBusy(false); }
   };
   const submit = async () => {
-    if (!videoRef.current?.videoWidth || !coords) { setError('Wait for the camera to be ready.'); return; }
+    if (!videoRef.current?.videoWidth) { setError('Wait for the camera to be ready.'); return; }
     if (!confirmed) { setError('வருகைப் பதிவை முடிக்கும் முன் சம்பளப் பிடித்தத்தை உறுதிப்படுத்தவும்.'); return; }
     setBusy(true); setError('');
     try {
@@ -56,9 +54,16 @@ const EmployeeAttendance = () => {
       canvas.width = videoRef.current.videoWidth; canvas.height = videoRef.current.videoHeight;
       canvas.getContext('2d').drawImage(videoRef.current, 0, 0);
       const photo = canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
-      // Refresh GPS at capture time rather than reusing an earlier position.
-      const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
-      await api.post('/outlet/attendance/selfie', { phone: username, outletId, latitude: position.coords.latitude, longitude: position.coords.longitude, photo, action: active ? 'CLOSING' : 'OPENING', ...(active ? { date: record.date, acknowledgeShortShift: shortShiftConfirmed > 0, confirmedDeductionHours: shortShiftConfirmed } : {}) });
+      let coordinates = {};
+      if (requiresLocation) {
+        if (!navigator.geolocation) throw new Error('Live location is required for attendance.');
+        const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
+          resolve, error => reject(new Error(error.message || 'Live location is required for attendance.')),
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+        ));
+        coordinates = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      }
+      await api.post('/outlet/attendance/selfie', { phone: username, outletId, ...coordinates, photo, action: active ? 'CLOSING' : 'OPENING', ...(active ? { date: record.date, acknowledgeShortShift: shortShiftConfirmed > 0, confirmedDeductionHours: shortShiftConfirmed } : {}) });
       stop(); await refresh();
     } catch (err) {
       if (err.response?.data?.requiresShortShiftConfirmation) {
@@ -77,7 +82,7 @@ const EmployeeAttendance = () => {
   const hours = record?.workedSeconds == null ? '—' : `${Math.floor(record.workedSeconds / 3600)}h ${Math.floor(record.workedSeconds % 3600 / 60)}m`;
   return <section className="employee-attendance">
     <header className="employee-attendance-heading">
-      <div><span className="employee-attendance-eyebrow">Your working day</span><h2>Attendance</h2><p>Record your arrival and departure with a selfie and live location.</p></div>
+      <div><span className="employee-attendance-eyebrow">Your working day</span><h2>Attendance</h2><p>Record your arrival and departure with a selfie{requiresLocation ? ' and live location' : ''}.</p></div>
       <Button variant="secondary" onClick={refresh} disabled={busy || camera}><RefreshCw size={16} />Refresh</Button>
     </header>
     <Card className="employee-attendance-card"><CardContent>
@@ -93,7 +98,7 @@ const EmployeeAttendance = () => {
       {closed && record.salaryDeductionHours > 0 && <p lang="ta">{record.salaryDeductionHours} மணி நேரத்திற்கான சம்பளம் பிடித்தம் செய்யப்படும்.</p>}
       {shortShift && <div className="employee-attendance-warning" role="alert" lang="ta">இப்போது வருகைப் பதிவை முடித்தால், {deductionHours} மணி நேரத்திற்கான சம்பளம் பிடித்தம் செய்யப்படும்.{camera && <label><input type="checkbox" checked={confirmed} onChange={event => setShortShiftConfirmed(event.target.checked ? deductionHours : 0)} />இதைப் புரிந்துகொண்டேன். வருகைப் பதிவை இப்போது முடிக்க விரும்புகிறேன்.</label>}</div>}
       {camera ? <div className="employee-attendance-capture"><div className="employee-attendance-camera-title"><Camera size={18} /><h3>{active ? 'Closing selfie' : 'Opening selfie'}</h3></div><p>Keep your face centred and clearly visible.</p><video ref={videoRef} autoPlay playsInline muted /><div className="employee-attendance-capture-actions"><Button onClick={submit} disabled={busy || !confirmed}><Camera size={17} />{busy ? 'Saving attendance…' : `Capture & save ${active ? 'closing' : 'opening'}`}</Button><Button variant="secondary" onClick={stop} disabled={busy}>Cancel</Button></div></div> : <div className="employee-attendance-next"><div><h3>{closed ? 'Your attendance is complete' : active ? 'You’re checked in' : 'Start your working day'}</h3><p>{closed ? 'Both attendance records have been saved.' : active ? 'Record your closing attendance before you leave.' : 'Your opening time is saved when you capture your selfie.'}</p></div><Button onClick={start} disabled={busy || !record || closed}>{closed ? <CheckCircle2 size={18} /> : <Camera size={18} />}{busy ? 'Please wait…' : closed ? 'Completed today' : active ? 'Close attendance' : 'Open attendance'}</Button></div>}
-      <div className="employee-attendance-requirements"><span><Camera size={15} />Fresh selfie</span><span><MapPin size={15} />Live location</span><span><ShieldCheck size={15} />Required at opening and closing</span></div>
+      <div className="employee-attendance-requirements"><span><Camera size={15} />Fresh selfie</span>{requiresLocation && <span><MapPin size={15} />Live location</span>}<span><ShieldCheck size={15} />Required at opening and closing</span></div>
       {(record?.photoUrl || record?.closingPhotoUrl) && <div className="employee-attendance-evidence"><h3>Today’s selfie records</h3><div>{[['Opening', record.photoUrl, record.checkIn], ['Closing', record.closingPhotoUrl, record.checkOut]].map(([label, url, time]) => url && <figure key={label}><img src={url} alt={`${label} attendance selfie`} /><figcaption><strong>{label}</strong><span>{time}</span></figcaption></figure>)}</div></div>}
     </CardContent></Card>
   </section>;
