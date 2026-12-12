@@ -1,3 +1,4 @@
+import ProductCode from '../components/ProductCode';
 import ProductListBlocks from '../components/ProductListBlocks';
 import GroupedProductPicker from '../components/GroupedProductPicker';
 import {productionOption} from '../utils/productHierarchy';
@@ -48,8 +49,8 @@ export default function AfterSales({godownMode=false, factoryMode=false}) {
   </CardContent></Card>
   {error && <p role="alert" className="after-sales-error">{error}</p>}
   {loading?<p>Loading after-sales cases…</p>:filtered.length===0?<p>No after-sales cases found.</p>:<div className="after-sales-list"><ProductListBlocks items={filtered} renderItem={r=><Card key={r.caseId}><CardContent>
-    <span className="after-sales-tag">{r.label} bed</span><h3>{r.productName}</h3><ProductMrp item={{productId:r.productId}}/>
-    {r.replacementProductName && <p><strong>{r.replacementProductName}</strong> replaces <strong>{r.productName}</strong> · Quantity: 1{r.replacementOrderId && <><br/>Order: {r.replacementOrderId}</>}</p>}
+    <span className="after-sales-tag">{r.label} bed</span><h3>{r.productName}<ProductCode item={r}/></h3><ProductMrp item={{productId:r.productId}}/>
+    {r.replacementProductName && <p><strong>{r.replacementProductName}</strong> replaces <strong>{r.productName}<ProductCode item={r}/></strong> · Quantity: 1{r.replacementOrderId && <><br/>Order: {r.replacementOrderId}</>}</p>}
     <p>{r.customerName} · {r.customerPhone}</p><p>{label(r.status)} · {r.outletId} → {r.godownId}</p>
     {r.caseType==='REPLACEMENT' && <p>Original bed: {label(r.returnStatus)}</p>}
     <Button variant="secondary" onClick={()=>{setSelectedId(r.caseId);setAction('');setMovementNotes('');setRequestId(crypto.randomUUID());setError('');}}>View case / Record movement</Button>
@@ -59,22 +60,22 @@ export default function AfterSales({godownMode=false, factoryMode=false}) {
    {creating?<div className="after-sales-form">
     <Select label="Service type" options={['REFURBISHMENT','REPLACEMENT'].map(value=>({value,label:label(value)}))} value={form.caseType} onChange={e=>change('caseType',e.target.value)}/>
     <GroupedProductPicker label="Original sold product / customer / invoice" value={form.saleId} onChange={value=>{change('saleId',value);change('unitNumber','1');}} options={[{value:'',label:'Choose the original sale'},...sales.map(r=>({...productionOption(r),productId:r.productId,value:r.saleId,label:`${r.customerName || 'Customer details needed'} · ${r.productName} · ${r.billNo || r.saleReferenceId} · ${r.saleDate}`}))]}/>
-    {sale && <p>{sale.customerName} · {sale.customerPhone}<br/>{sale.customerAddress}<br/>{sale.productName} · Sold quantity: {sale.quantity}</p>}
+    {sale && <p>{sale.customerName} · {sale.customerPhone}<br/>{sale.customerAddress}<br/>{sale.productName}<ProductCode item={sale}/> · Sold quantity: {sale.quantity}</p>}
     {sale && ['customerName','customerPhone','customerAddress'].filter(field=>!sale[field]).map(field=><Input key={field} label={label(field.replace(/([A-Z])/g,' $1'))} value={form[field]} onChange={e=>change(field,e.target.value)}/>)}
     <Input label="Sold unit number (one case per bed)" type="number" min="1" max={sale?.quantity || 1} step="1" value={form.unitNumber} onChange={e=>change('unitNumber',e.target.value)}/>
     {!godownMode && <Select label="Assigned godown" options={[{value:'',label:'Choose godown'},...godowns]} value={form.godownId} onChange={e=>change('godownId',e.target.value)}/>}
-    {form.caseType==='REPLACEMENT' && <><GroupedProductPicker label="New product B replacing the original product A" value={form.replacementProductId || ''} onChange={value=>change('replacementProductId',value)} options={products.map(productionOption)}/>{sale && form.replacementProductId && <p><strong>{products.find(p=>(p.product_id || p.productId)===form.replacementProductId)?.product_name}</strong> replaces <strong>{sale.productName}</strong> · Quantity: 1</p>}</>}
+    {form.caseType==='REPLACEMENT' && <><GroupedProductPicker label="New product B replacing the original product A" value={form.replacementProductId || ''} onChange={value=>change('replacementProductId',value)} options={products.map(productionOption)}/>{sale && form.replacementProductId && <p><strong>{products.find(p=>(p.product_id || p.productId)===form.replacementProductId)?.product_name}</strong> replaces <strong>{sale.productName}<ProductCode item={sale}/></strong> · Quantity: 1</p>}</>}
     {form.caseType==='REPLACEMENT' && sale && !sale.dispatchDate && <Input label="Verified original dispatch date" type="date" value={form.originalDispatchDate} onChange={e=>change('originalDispatchDate',e.target.value)}/>}
     <Input label="Customer request / reason" value={form.reason} onChange={e=>change('reason',e.target.value)}/>
     <Input label="Inspection findings and inspecting officer" value={form.inspectionNotes} onChange={e=>change('inspectionNotes',e.target.value)}/>
     <Button disabled={saving || !sale || !form.godownId || !form.reason.trim() || !form.inspectionNotes.trim() || (form.caseType==='REPLACEMENT' && !form.replacementProductId)} onClick={submit}>{saving?'Saving…':'Record inspected bed collected at outlet'}</Button>
    </div>:selected && <div className="after-sales-form">
-    <strong>{selected.label} bed · {selected.productName}</strong><ProductMrp item={{productId:selected.productId}}/>
+    <strong>{selected.label} bed · {selected.productName}<ProductCode item={selected}/></strong><ProductMrp item={{productId:selected.productId}}/>
     <p>Case: {selected.caseId}<br/>Original sale: {selected.billNo || selected.saleReferenceId} · {selected.saleDate}<br/>Sold unit: {selected.unitNumber}</p>
     <p>{selected.customerName} · {selected.customerPhone}<br/>{selected.customerAddress}</p>
     <p>Outlet: {selected.outletId} · Godown: {selected.godownId}<br/>Status: {label(selected.status)}<br/>Reason: {selected.reason}<br/>Inspection: {selected.inspectionNotes}</p>
     {selected.caseType==='REFURBISHMENT' && <p>Factory can repair this bed or supply a new bed of the same product. Return route: Factory → Godown → Outlet → Customer.</p>}
-    {selected.replacementProductName && <p><strong>{selected.replacementProductName}</strong> replaces <strong>{selected.productName}</strong> · Quantity: 1{selected.replacementOrderId && <><br/>Replacement order: {selected.replacementOrderId}</>}<ProductMrp item={{productId:selected.replacementProductId}}/><br/>Eligible until: {selected.eligibilityDeadline}<br/>Price adjustment: {selected.priceHandling?label(selected.priceHandling):'Awaiting agreed amounts'}<br/>Returned bed: {label(selected.returnStatus)}</p>}
+    {selected.replacementProductName && <p><strong>{selected.replacementProductName}</strong> replaces <strong>{selected.productName}<ProductCode item={selected}/></strong> · Quantity: 1{selected.replacementOrderId && <><br/>Replacement order: {selected.replacementOrderId}</>}<ProductMrp item={{productId:selected.replacementProductId}}/><br/>Eligible until: {selected.eligibilityDeadline}<br/>Price adjustment: {selected.priceHandling?label(selected.priceHandling):'Awaiting agreed amounts'}<br/>Returned bed: {label(selected.returnStatus)}</p>}
     {selected.caseType==='REFURBISHMENT' && ['REQUESTED','AT_OUTLET'].includes(selected.status) && <p>The outlet must record Send To Godown. Godown can then confirm receipt and send the bed to Factory.</p>}
     {selected.caseType==='REFURBISHMENT' && selected.history.some(event=>event.action==='COMPLETE_REFURBISHMENT') && ['REPAIR_SAME_BED','SUPPLY_NEW_SAME_PRODUCT'].includes(selected.refurbishmentMode) && <p>Factory work recorded: {selected.refurbishmentMode==='REPAIR_SAME_BED'?'Same bed repaired':'New bed supplied — same product'}</p>}
     {selected.caseType==='REPLACEMENT' && selected.adjustmentDirection && <section className="after-sales-form" aria-label="Replacement payment and refund details">

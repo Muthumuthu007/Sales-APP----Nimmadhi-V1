@@ -1,5 +1,5 @@
 import {ProductMrpContext} from '../../context/ProductMrpContext';
-import {enrichProductOptions,productListEntries} from '../../utils/productHierarchy';
+import {enrichProductOptions,productListEntries,searchProductOptions} from '../../utils/productHierarchy';
 import ProductMrp from '../ProductMrp';
 import React, { useState, useRef, useEffect, useId, useContext } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -25,9 +25,7 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const term=search.toLowerCase();
-  const filteredOptions=options.filter(opt=>`${opt.label} ${opt.group || ''} ${opt.mainGroupName || ''}`.toLowerCase().includes(term));
-  const entries=productListEntries(filteredOptions.filter(option=>option.value));
+  const entries=productListEntries(searchProductOptions(options.filter(option=>option.value),search));
   const navigableOptions=entries.filter(entry=>entry.kind==='product').map(entry=>entry.option);
   const activeOption=navigableOptions[Math.min(activeIndex,Math.max(0,navigableOptions.length-1))];
   const choose=option=>{if(!option)return;onChange(option.value);setIsOpen(false);setSearch('');setActiveIndex(0);document.getElementById(`${listId}-trigger`)?.focus();};
@@ -52,7 +50,7 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
           onKeyDown={event => {if(event.key==='ArrowDown'){event.preventDefault();setActiveIndex(0);setIsOpen(true);} if(event.key==='Escape')setIsOpen(false);}}
         >
           <span className={selectedOption && selectedOption.value !== '' ? "selected-text" : "placeholder-text"}>
-            {selectedOption && selectedOption.label !== 'Select a product...' ? <>{selectedOption.label}{selectedOption.group && <ProductMrp item={selectedOption}/>}</> : (placeholder || 'Select a product...')}
+            {selectedOption && selectedOption.label !== 'Select a product...' ? <>{selectedOption.productCode && <strong>{selectedOption.productCode} · </strong>}{selectedOption.label}{selectedOption.group && <ProductMrp item={selectedOption}/>}</> : (placeholder || 'Select a product...')}
           </span>
           <ChevronDown size={16} className="trigger-icon" />
         </button>
@@ -62,7 +60,7 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
             <div className="select-search-box">
               <input 
                 type="text" 
-                placeholder="Search products..."
+                placeholder="Search by product name or code…"
                 aria-label={label ? `Search ${label}` : 'Search products'}
                 role="combobox" aria-expanded={isOpen} aria-controls={listId} aria-autocomplete="list" aria-activedescendant={activeOption?`${listId}-option-${navigableOptions.indexOf(activeOption)}`:undefined}
                 onKeyDown={searchKeys}
@@ -73,7 +71,7 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
               />
             </div>
             <ul id={listId} className="select-options-list" role="listbox" aria-label={label || 'Products'}>
-              {entries.length?entries.map((entry,index)=>entry.kind==='group'?<li key={`group-${entry.id}-${index}`} className="select-group-label" role="presentation" style={{paddingLeft:`${.75+entry.depth*.65}rem`}}>{entry.label}</li>:<li key={`${entry.option.value}-${index}`} id={`${listId}-option-${navigableOptions.indexOf(entry.option)}`} className={`select-option ${value===entry.option.value?'selected':''} ${activeOption===entry.option?'keyboard-active':''}`} role="option" aria-selected={value===entry.option.value} tabIndex={-1} style={{paddingLeft:`${.75+entry.depth*.65}rem`}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();choose(entry.option);}}} onClick={()=>choose(entry.option)}>{entry.option.label}<ProductMrp item={entry.option}/></li>):<li className="select-no-results">No products match your search</li>}
+              {entries.length?entries.map((entry,index)=>entry.kind==='group'?<li key={`group-${entry.id}-${index}`} className="select-group-label" role="presentation" style={{paddingLeft:`${.75+entry.depth*.65}rem`}}>{entry.label}</li>:<li key={`${entry.option.value}-${index}`} id={`${listId}-option-${navigableOptions.indexOf(entry.option)}`} className={`select-option ${value===entry.option.value?'selected':''} ${activeOption===entry.option?'keyboard-active':''}`} role="option" aria-selected={value===entry.option.value} tabIndex={-1} style={{paddingLeft:`${.75+entry.depth*.65}rem`}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();choose(entry.option);}}} onClick={()=>choose(entry.option)}>{entry.option.productCode && <strong>{entry.option.productCode} · </strong>}{entry.option.label}<ProductMrp item={entry.option}/></li>):<li className="select-no-results">No products match your search</li>}
 
             </ul>
           </div>

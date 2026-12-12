@@ -1,3 +1,4 @@
+import ProductCode from './ProductCode';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Html5Qrcode} from 'html5-qrcode';
 import api from '../api/axios';
@@ -52,7 +53,7 @@ export default function VehicleLoadQR({load,onDone,onBusyChange}){
     <Button writeAction type="button" variant="secondary" disabled={busy} onClick={()=>setCamera(!camera)}>{camera?'Stop camera':'Use camera'}</Button>
    </form>}
    {camera&&<div id="vehicle-load-camera"/>}
-   <div className="vehicle-qr-lines">{state.lines.map(line=><div key={line.lineKey}><div><strong>{line.productName || line.productId}</strong><small>Order {line.orderNumber || line.orderId} · {line.outletId}</small></div><span className={line.scanned===line.quantity?'vehicle-qr-complete':''}>{line.scanned} / {line.quantity}</span></div>)}</div>
+   <div className="vehicle-qr-lines">{state.lines.map(line=><div key={line.lineKey}><div><strong>{line.productName || line.productId}<ProductCode item={line}/></strong><small>Order {line.orderNumber || line.orderId} · {line.outletId}</small></div><span className={line.scanned===line.quantity?'vehicle-qr-complete':''}>{line.scanned} / {line.quantity}</span></div>)}</div>
    {!!state.units.length&&<details><summary>Scanned units ({state.units.length})</summary><ul className="vehicle-qr-units">{state.units.map(unit=><li key={unit.unitId}><span>{unit.unitId}</span>{ready&&<Button writeAction variant="secondary" disabled={busy} onClick={()=>accept(unit.unitId,true)}>Remove</Button>}</li>)}</ul></details>}
    <div className="vehicle-qr-footer"><Button variant="secondary" disabled={busy} onClick={()=>refresh().catch(()=>setError('Unable to refresh saved scans.'))}>Refresh progress</Button>{finished?<Button onClick={onDone}>Done</Button>:<Button writeAction disabled={busy||(!state.complete&&!state.qrSyncPending)} onClick={finish}>{busy?'Confirming…':state.qrSyncPending?'Finish QR synchronization':'Confirm QR dispatch of entire load'}</Button>}</div>
   </>}

@@ -1,3 +1,4 @@
+import ProductCode from '../components/ProductCode';
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, QrCode, ScanLine, X } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
@@ -124,7 +125,7 @@ export default function QRUnitDispatch({ loadPlan, fulfillment, onDispatched, on
       {error && <div className="order-builder-alert order-builder-alert-error" role="alert">{error}</div>}
       {result && (
         <div className="order-builder-alert order-builder-alert-success" role="status">
-          <CheckCircle2 size={18} /> {result.product_name || 'Product'} scanned. {result.load_plan_dispatched
+          <CheckCircle2 size={18} /> {result.product_name || 'Product'}<ProductCode item={result}/> scanned. {result.load_plan_dispatched
             ? 'All units are scanned — the load plan is now dispatched.'
             : (isGodownDispatch ? `${result.lineDispatchedQty} of ${result.lineQuantity} unit(s) dispatched from this godown.` : `${result.scanned_units} of ${result.required_units} unit(s) scanned.`)}
         </div>

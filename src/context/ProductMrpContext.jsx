@@ -1,4 +1,4 @@
-import React,{createContext,useContext,useEffect,useState} from 'react';
+import React,{createContext,useContext,useEffect,useState,useMemo} from 'react';
 import {useLocation} from 'react-router-dom';
 import {AuthContext} from './AuthContext';
 import api from '../api/axios';
@@ -24,5 +24,6 @@ export function ProductMrpProvider({children}) {
    onError:()=>setState({scopeKey,prices:{},catalogue:[],loading:false,error:true})
   });
  },[token,outletId,scopeKey,pathname,search]);
- return <ProductMrpContext.Provider value={state.scopeKey===scopeKey?state:{prices:{},catalogue:[],loading:Boolean(token),error:false}}>{children}</ProductMrpContext.Provider>;
+ const productCodes=useMemo(()=>new Map(state.catalogue.filter(option=>option.productCode).map(option=>[String(option.value),option.productCode])),[state.catalogue]);
+ return <ProductMrpContext.Provider value={state.scopeKey===scopeKey?{...state,productCodes}:{prices:{},catalogue:[],loading:Boolean(token),error:false}}>{children}</ProductMrpContext.Provider>;
 }

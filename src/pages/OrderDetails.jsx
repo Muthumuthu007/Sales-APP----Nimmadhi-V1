@@ -1,3 +1,4 @@
+import ProductCode from '../components/ProductCode';
 import {orderContents} from '../utils/orderContents';
 import {AuthContext} from '../context/AuthContext';
 import {isReadOnlyAdmin} from '../auth/adminAccess';
@@ -375,7 +376,7 @@ const OrderDetails = () => {
                       <td data-label="Complimentary products">
                         {(!isEditable || !item.freeItems.length || item.complimentaryOffers?.length) && <div className="approval-gifts">
                           {orderContents([{...item,freeItems:isEditable?[]:item.freeItems}]).complimentary.length ? orderContents([{...item,freeItems:isEditable?[]:item.freeItems}]).complimentary.map((gift, giftIndex) => <div className="approval-gift" key={`${gift.productId || gift.product_id}-${giftIndex}`}>
-                            <div><strong>{gift.productName || gift.freeProductName || gift.productId || gift.product_id}</strong><small>{gift.isOfferEstimate ? 'Saved offer · included when approved' : 'Allocated complimentary item'}</small></div>
+                            <div><strong>{gift.productName || gift.freeProductName || gift.productId || gift.product_id}<ProductCode item={gift} productId={gift.freeProductId}/></strong><small>{gift.isOfferEstimate ? 'Saved offer · included when approved' : 'Allocated complimentary item'}</small></div>
                             <span className="approval-gift-quantity">× {gift.quantity ?? gift.orderedQty ?? '—'}</span>
                           </div>) : <span className="text-muted">No complimentary items</span>}
                         </div>}

@@ -1,3 +1,4 @@
+import ProductCode from '../components/ProductCode';
 import {dispatchGroups,dispatchGroupLabel} from '../utils/dispatchGroups';
 import ProductMrp from '../components/ProductMrp';
 import VehicleLoads from '../components/VehicleLoads';
@@ -98,7 +99,7 @@ export default function DispatchPlans({ pendingOnly = false, outletFilter = '', 
           {groupedLines.map(group=><section className="dispatch-load-group" key={group.key}>
             <header><div><h3>{dispatchGroupLabel(group.rows[0])}</h3><p>{group.rows[0].vehicleLoadId?'Assigned vehicle load':group.rows[0].sourceType==='FACTORY'?'Awaiting vehicle load assignment':'Godown dispatch assignment'} · Order {group.rows[0].orderDisplayId || group.rows[0].orderId}</p></div><strong>{group.rows.reduce((sum,line)=>sum+Math.max(0,Number(line.quantity || 0)-Number(line.dispatchedQty || 0)),0)} pending</strong></header>
             {group.rows.map(line=><div className="dispatch-load-line" key={line.lineId || line.productId}>
-              <div><strong>{customProductName(line.productName || line.productId,line.customSize)}</strong><ProductMrp item={line}/>{line.isFree && <small>Complimentary product</small>}<small>Order {line.orderDisplayId || line.orderId} · {line.planDisplayId || line.loadPlanId?.slice(0,8)} · {sourceLabel(line,godowns)} → {line.destinationOutletName || outletLabel(line.destinationOutletId,outlets)}</small></div>
+              <div><strong>{customProductName(line.productName || line.productId,line.customSize)}<ProductCode item={line}/></strong><ProductMrp item={line}/>{line.isFree && <small>Complimentary product</small>}<small>Order {line.orderDisplayId || line.orderId} · {line.planDisplayId || line.loadPlanId?.slice(0,8)} · {sourceLabel(line,godowns)} → {line.destinationOutletName || outletLabel(line.destinationOutletId,outlets)}</small></div>
               <span>{line.dispatchedQty || 0} / {line.quantity || 0} dispatched</span>
               <div>{lineActions(line)}</div>
             </div>)}

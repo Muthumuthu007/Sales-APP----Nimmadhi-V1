@@ -1,3 +1,4 @@
+import ProductCode from '../components/ProductCode';
 import {ComplimentaryFor} from '../components/OrderContentsColumn';
 import ProductListBlocks from '../components/ProductListBlocks';
 import FactoryDeliveryReturns from '../components/FactoryDeliveryReturns';
@@ -79,7 +80,7 @@ export default function FactoryManagement() {
       const items=(row.dispatchItems || []).filter(item=>item.isComplimentary);
       const notes=row.unresolvedComplimentary || [];
       const schemes=items.length || notes.length?[]:(row.items || []).flatMap(item=>factorySchemeDetails(row,item));
-      return <div style={{display:'grid',gap:'.75rem',minWidth:180}}><ProductListBlocks items={items} renderItem={(item,index)=><div key={index}><strong>{item.productName || item.product_id}</strong><ComplimentaryFor item={{...item,parentProductName:factoryProductName(row,(row.items || []).find(parent=>parent.product_id===item.parentProductId) || {productName:item.parentProductId})}}/><div>Qty: {item.orderedQty}</div><small>Dispatched {item.dispatchedQty || 0} · Pending {Number(item.orderedQty)-Number(item.dispatchedQty || 0)}</small></div>}/>{notes.map((note,index)=><div key={`note-${index}`}>{note}<br/><small>Quantity needs confirmation</small></div>)}{schemes.map((entry,index)=><div key={`scheme-${index}`}>{entry.scheme}</div>)}{!items.length && !notes.length && !schemes.length && 'None'}<strong>Total complimentary quantity: {items.reduce((sum,item)=>sum+Number(item.orderedQty || 0),0)}</strong></div>;
+      return <div style={{display:'grid',gap:'.75rem',minWidth:180}}><ProductListBlocks items={items} renderItem={(item,index)=><div key={index}><strong>{item.productName || item.product_id}<ProductCode item={item}/></strong><ComplimentaryFor item={{...item,parentProductName:factoryProductName(row,(row.items || []).find(parent=>parent.product_id===item.parentProductId) || {productName:item.parentProductId})}}/><div>Qty: {item.orderedQty}</div><small>Dispatched {item.dispatchedQty || 0} · Pending {Number(item.orderedQty)-Number(item.dispatchedQty || 0)}</small></div>}/>{notes.map((note,index)=><div key={`note-${index}`}>{note}<br/><small>Quantity needs confirmation</small></div>)}{schemes.map((entry,index)=><div key={`scheme-${index}`}>{entry.scheme}</div>)}{!items.length && !notes.length && !schemes.length && 'None'}<strong>Total complimentary quantity: {items.reduce((sum,item)=>sum+Number(item.orderedQty || 0),0)}</strong></div>;
     }},
     {key:'dispatchDate',label:'Dispatch date',render:row => row.dispatchDate || 'Not recorded'},
     {key:'status',label:'Status',render:row => ({PENDING:'Awaiting factory dispatch',PARTIALLY_DISPATCHED:'Partially dispatched',DISPATCHED:'Dispatched to customer'})[row.status] || row.status},

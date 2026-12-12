@@ -1,3 +1,4 @@
+import ProductCode from '../components/ProductCode';
 import {ProductMrpContext} from '../context/ProductMrpContext';
 import {refreshOptionPrices} from '../utils/catalogueRefresh';
 import {receiptSubmission} from '../utils/receiptQuantities';
@@ -1121,7 +1122,7 @@ const OutletView = () => {
               <div className="order-builder-workspace" style={{gridTemplateColumns:'minmax(0, 1fr)'}}>
                 <section className="order-builder-selection">
                   <div className="order-builder-section-label"><span>1</span><div><strong>Product and quantity</strong><small>Select a main group, subgroup and product</small></div></div>
-                  <GroupedProductPicker label="Order product" options={productOptions} value={selectedProduct} onChange={setSelectedProduct} placeholder="Search products in this subgroup…" />
+                  <GroupedProductPicker searchAll label="Order product" options={productOptions} value={selectedProduct} onChange={setSelectedProduct} placeholder="Search by product code or name…" />
                   <Select label="Size option" value={customized ? 'CUSTOM' : 'STANDARD'} onChange={(event) => setCustomized(event.target.value === 'CUSTOM')} options={[{ value: 'STANDARD', label: 'Standard product size' }, { value: 'CUSTOM', label: 'Customized size' }]} />
                   {customized && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem' }}>
                     <Input label="Length" type="number" min="0.01" step="0.01" value={customSize.length} onChange={(event) => setCustomSize({ ...customSize, length: event.target.value })} />
@@ -1147,7 +1148,7 @@ const OutletView = () => {
                     {<ProductListBlocks items={items} renderItem={(item, idx) => (
                       <div key={idx} className="order-builder-item">
                         <span className="order-builder-item-quantity">{item.quantity}</span>
-                        <span className="order-builder-item-name">{getProductName(item.product_id)}<ProductMrp item={item}/>{item.customSize && <small style={{ display: 'block' }}>Customized: {customSizeText(item.customSize)}</small>}
+                        <span className="order-builder-item-name">{getProductName(item.product_id)}<ProductCode item={item}/><ProductMrp item={item}/>{item.customSize && <small style={{ display: 'block' }}>Customized: {customSizeText(item.customSize)}</small>}
                           {complimentaryForProduct(activeOffers, item.product_id, productOptions.find(product => product.value === item.product_id)?.groupId,{...(productOptions.find(product=>product.value===item.product_id)||{}),customSize:item.customSize}).map(offer => <small key={offer.offerId} style={{ display: 'block', marginTop: '0.35rem', color: 'var(--color-primary)' }}>Complimentary: {offer.freeProductName || offer.freeProductId} × {offer.freeQuantity}</small>)}
                         </span>
                         <Button variant="secondary" className="order-builder-remove" onClick={() => removeItem(idx)} disabled={isSubmitting} aria-label={`Remove ${getProductName(item.product_id)}`}>
@@ -1280,7 +1281,7 @@ const OutletView = () => {
           <div style={{ display: 'grid', gap: '0.85rem' }}>
             <OrderContentsColumns receipt items={receiptTarget?.receiptItems || []} renderItem={(item) => (
               <div key={item.product_id} className="receipt-product-row">
-                <div className="receipt-product-description"><strong>{item.productName || getProductName(item.product_id) || item.product_id}</strong><div className="text-muted" style={{ fontSize: '0.82rem', marginTop: '0.25rem' }}>Pending: {item.remainingQty} of {item.quantity}</div><DispatchSources sources={item.dispatchSources} /></div>
+                <div className="receipt-product-description"><strong>{item.productName || getProductName(item.product_id) || item.product_id}<ProductCode item={item}/></strong><div className="text-muted" style={{ fontSize: '0.82rem', marginTop: '0.25rem' }}>Pending: {item.remainingQty} of {item.quantity}</div><DispatchSources sources={item.dispatchSources} /></div>
                 <Input label="Received now" aria-label={`Quantity received for ${item.productName || getProductName(item.product_id) || item.product_id}`} type="number" min="0" max={item.remainingQty} placeholder="Enter quantity or 0" value={receiptQuantities[item.product_id] ?? ''} onChange={(event) => setReceiptQuantities((current) => ({ ...current, [item.product_id]: event.target.value }))} disabled={receivingStock} />
               </div>
             )}/>
@@ -1435,7 +1436,7 @@ const OutletView = () => {
                     {<ProductListBlocks items={salesItems} renderItem={(item, idx) => (
                       <div key={idx} className="order-builder-item sales-summary-item">
                         <span className="order-builder-item-quantity" style={{width:'auto',minWidth:'4rem',padding:'.5rem',flexDirection:'column'}}>{item.quantity}<small style={{display:'block',fontSize:'.75rem',fontWeight:400,marginTop:'.35rem'}}>{isStall?(item.fulfillmentMode==='LINKED_OUTLET_STOCK'?'Linked outlet stock':'Stall stock'):'Outlet stock'}: {availableStockLabel(item.product_id,item.fulfillmentMode)}</small></span>
-                        <span className="order-builder-item-name">{saleProductName(salesProductOptions.find(o => o.value === item.product_id)?.label || item.product_id,item.size)}<ProductMrp item={item}/>{item.comboName&&<small>Combo: {item.comboName} · {item.comboCount} bundle(s)</small>}{ownedShowroomSales && <span className="showroom-item-details">{item.brand} · {item.colour} · {item.size}<br />MRP {formatCurrency(Number(item.mrpSticker))} − {formatCurrency(showroomPrice(item)?.discountAmount || 0)} ({showroomPrice(item)?.discountPercent ?? item.discountPercent}%) · Unit {formatCurrency(showroomPrice(item)?.value || 0)}<br /><strong>Delivery: {item.fulfillmentMode === 'LOCAL_STOCK' ? (isStall?'Stall stock → customer':'Outlet stock → customer') : item.fulfillmentMode==='LINKED_OUTLET_STOCK'?'Linked outlet → customer':'Factory → customer'}</strong><br /><strong>Total {formatCurrency(showroomPrice(item)?.totalSalesValue || 0)}</strong> · Tax included ({item.taxPercent}%){item.scheme && <><br />Scheme: {item.scheme}</>}</span>}</span>
+                        <span className="order-builder-item-name">{saleProductName(salesProductOptions.find(o => o.value === item.product_id)?.label || item.product_id,item.size)}<ProductCode item={item}/><ProductMrp item={item}/>{item.comboName&&<small>Combo: {item.comboName} · {item.comboCount} bundle(s)</small>}{ownedShowroomSales && <span className="showroom-item-details">{item.brand} · {item.colour} · {item.size}<br />MRP {formatCurrency(Number(item.mrpSticker))} − {formatCurrency(showroomPrice(item)?.discountAmount || 0)} ({showroomPrice(item)?.discountPercent ?? item.discountPercent}%) · Unit {formatCurrency(showroomPrice(item)?.value || 0)}<br /><strong>Delivery: {item.fulfillmentMode === 'LOCAL_STOCK' ? (isStall?'Stall stock → customer':'Outlet stock → customer') : item.fulfillmentMode==='LINKED_OUTLET_STOCK'?'Linked outlet → customer':'Factory → customer'}</strong><br /><strong>Total {formatCurrency(showroomPrice(item)?.totalSalesValue || 0)}</strong> · Tax included ({item.taxPercent}%){item.scheme && <><br />Scheme: {item.scheme}</>}</span>}</span>
                         <div className="sales-summary-actions"><Button variant="secondary" onClick={()=>editSalesItem(idx)} disabled={isSubmittingSales || editingSalesIndex!==null} aria-label={`Edit sales product ${idx+1}`}>Edit product</Button>
                         <Button variant="secondary" className="order-builder-remove" onClick={() => removeSalesItem(idx)} disabled={isSubmittingSales || editingSalesIndex!==null} aria-label={item.comboId?'Remove entire combo':'Remove sales item'}>
                           <Trash2 size={16} />
@@ -1461,7 +1462,7 @@ const OutletView = () => {
           <Table columns={[
             {key:'customerName',label:'Customer',render:r=><div><strong>{r.customerName || 'Not recorded'}</strong><br/>{r.customerPhone}<br/>{r.customerAddress}</div>},
             {key:'billNo',label:'Invoice / Work order',render:r=><div>{r.billNo || r.saleReferenceId || r.saleId}<br/>{r.workOrderNo || ''}<br/>{r.saleTimestamp ? new Date(r.saleTimestamp).toLocaleDateString() : ''}</div>},
-            {key:'products',label:'Products',render:r=><div><ProductListBlocks items={r.products || []} renderItem={(p,i)=><div key={i}>{p.productName} × {p.quantity}</div>}/></div>},
+            {key:'products',label:'Products',render:r=><div><ProductListBlocks items={r.products || []} renderItem={(p,i)=><div key={i}>{p.productName}<ProductCode item={p}/> × {p.quantity}</div>}/></div>},
             {key:'paymentMethod',label:'Payment method'},
             {key:'billAmount',label:'Bill total',render:r=>formatCurrency(Number(r.billAmount || 0))},
             {key:'amountReceived',label:'Received',render:r=>formatCurrency(Number(r.amountReceived || 0))},
@@ -1488,7 +1489,7 @@ const OutletView = () => {
                       <div className="pending-payment-products">
                         <ProductListBlocks items={row.products || []} renderItem={(product) => (
                           <div key={product.productId || product.productName}>
-                            {product.productName || product.productId}<ProductMrp item={product}/> <strong>× {product.quantity}</strong>
+                            {product.productName || product.productId}<ProductCode item={product}/><ProductMrp item={product}/> <strong>× {product.quantity}</strong>
                           </div>
                         )}/>
                       </div>

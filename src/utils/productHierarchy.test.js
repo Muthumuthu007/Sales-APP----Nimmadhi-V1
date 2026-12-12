@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {productionOption,groupedProductOptions} from './productHierarchy.js';
+import {productionOption,groupedProductOptions,enrichProductOptions,searchProductOptions} from './productHierarchy.js';
 test('same subgroup names in separate main groups retain their own durable IDs',()=>{
  const options=[{value:'bed',label:'Bed',groupId:'m1',group:'Mattress → Custom',mainGroupName:'Mattress'},{value:'cover',label:'Cover',groupId:'a1',group:'Accessories → Custom',mainGroupName:'Accessories'}];
  const categories=groupedProductOptions(options);assert.equal(categories.length,2);assert.equal(categories[0].groups[0].id,'m1');assert.equal(categories[1].groups[0].id,'a1');
@@ -42,4 +42,16 @@ test('product search entries keep each level and original option identity',async
  const options=enrichProductOptions([supplied],catalogue);const entries=productListEntries(options);
  assert.deepEqual(entries.filter(e=>e.kind==='group').map(e=>e.label),['Mattress','Foam','Premium']);
  assert.equal(entries.at(-1).option.value,'sale-line-1');assert.equal(entries.at(-1).option.quantity,2);assert.equal(entries.at(-1).option.label,supplied.label);assert.equal(supplied.groupId,undefined);
+});
+
+test('exact catalogue codes win over product names and longer code prefixes',()=>{
+ const options=[
+  productionOption({product_id:'bed',product_name:'Standard bed',productCode:'001'}),
+  productionOption({product_id:'cover',product_name:'Cover 001',productCode:'1000'}),
+ ];
+ assert.deepEqual(searchProductOptions(options,' 001 ').map(option=>option.value),['bed']);
+ assert.deepEqual(searchProductOptions(options,'1000').map(option=>option.value),['cover']);
+ assert.deepEqual(searchProductOptions(options,'standard').map(option=>option.value),['bed']);
+ const [custom]=enrichProductOptions([{value:'CUSTOM#bed#size',baseProductId:'bed',label:'Custom size'}],options);
+ assert.equal(custom.productCode,undefined);
 });

@@ -1,5 +1,5 @@
 export function productionOption(product) {
- return {taxPercent:product.taxPercent,taxSettingsVersion:product.taxSettingsVersion,mrpSticker:product.mrpSticker,value:product.productId || product.product_id,label:product.productName || product.product_name,
+ return {productCode:product.productCode || product.product_code, taxPercent:product.taxPercent,taxSettingsVersion:product.taxSettingsVersion,mrpSticker:product.mrpSticker,value:product.productId || product.product_id,label:product.productName || product.product_name,
   groupId:product.groupId || product.group_id,group:product.groupPath || product.groupName || product.group_name || 'Ungrouped',
   mainGroupName:product.mainGroupName || 'Needs classification',mainGroupId:product.mainGroupId,groupAncestors:product.groupAncestors,isAccessory:product.isAccessory};
 }
@@ -45,7 +45,10 @@ export function enrichProductOptions(options,catalogue=[]){
  return options.map(option=>{
   const product=byId.get(String(option.productId || option.product_id || option.value)) || byId.get(String(option.baseProductId || ''));
   if(!product)return option;
-  return {...product,...option,groupId:option.groupAncestors?.length?option.groupId:(product.groupId || option.groupId),group:option.groupAncestors?.length?option.group:product.group,mainGroupName:option.groupAncestors?.length?option.mainGroupName:product.mainGroupName,groupAncestors:option.groupAncestors?.length?option.groupAncestors:product.groupAncestors};
+  const productCode=String(option.productId || option.product_id || option.value)===String(product.value)
+    ? option.productCode || product.productCode
+    : option.productCode;
+  return {...product,...option,productCode,groupId:option.groupAncestors?.length?option.groupId:(product.groupId || option.groupId),group:option.groupAncestors?.length?option.group:product.group,mainGroupName:option.groupAncestors?.length?option.mainGroupName:product.mainGroupName,groupAncestors:option.groupAncestors?.length?option.groupAncestors:product.groupAncestors};
  });
 }
 export function productListEntries(options){
@@ -53,4 +56,17 @@ export function productListEntries(options){
  const visit=(node,depth)=>{result.push({kind:'group',id:node.id,label:node.label,depth});for(const group of node.groups)for(const option of group.options)result.push({kind:'product',option,depth:depth+1});for(const child of node.children)visit(child,depth+1);};
  for(const root of orderGroupTree(groupedProductOptions(options)))visit(root,0);
  return result;
+}
+
+export function searchProductOptions(options, query) {
+ const term=query.trim().toLowerCase();
+ if (!term) return options;
+ if (/^\d+$/.test(term)) {
+  const exact=options.filter(option=>option.productCode===term);
+  if (exact.length) return exact;
+ }
+ return options.filter(option=>
+  option.productCode?.startsWith(term) ||
+  [option.label,option.group,option.mainGroupName].join(' ').toLowerCase().includes(term)
+ );
 }
