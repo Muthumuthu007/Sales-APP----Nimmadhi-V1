@@ -77,7 +77,7 @@ export default function AskSales() {
    <label htmlFor="ask-sales-question">Your question</label>
    <textarea id="ask-sales-question" value={question} onChange={event=>setQuestion(event.target.value)} disabled={busy} maxLength={800} rows={3}/>
    <div className="ask-sales-actions">
-    <VoiceCapture onTranscript={value=>setQuestion(value.slice(0,800))} disabled={busy}/>
+    <VoiceCapture fixedLanguage="en-IN" onTranscript={value=>setQuestion(value.slice(0,800))} disabled={busy}/>
     <Button type="submit" disabled={busy || !question.trim()}><Send size={16} aria-hidden="true"/> Ask</Button>
    </div>
    {busy && <p role="status">Looking up your report…</p>}

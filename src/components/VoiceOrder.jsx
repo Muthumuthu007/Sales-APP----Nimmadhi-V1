@@ -27,8 +27,9 @@ function waitForResult(signal) {
  });
 }
 
-export function VoiceCapture({onTranscript, onStart, disabled, example, transcribingLabel='Transcribing…'}) {
- const [language,setLanguage]=useState('ta-IN');
+export function VoiceCapture({onTranscript, onStart, disabled, example, fixedLanguage, transcribingLabel='Transcribing…'}) {
+ const [selectedLanguage,setLanguage]=useState('ta-IN');
+ const language=fixedLanguage || selectedLanguage;
  const [status,setStatus]=useState('idle');
  const [error,setError]=useState('');
  const session=useRef(null);
@@ -125,9 +126,9 @@ export function VoiceCapture({onTranscript, onStart, disabled, example, transcri
 
  return <>
   <div style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center'}}>
-   <label>Language <select value={language} onChange={event=>setLanguage(event.target.value)} disabled={status!=='idle' || disabled}>
+   {!fixedLanguage && <label>Language <select value={language} onChange={event=>setLanguage(event.target.value)} disabled={status!=='idle' || disabled}>
     <option value="ta-IN">தமிழ்</option><option value="en-IN">English</option>
-   </select></label>
+   </select></label>}
    {status==='recording' ? <Button type="button" onClick={stop}><Square size={16}/> Stop recording</Button>
     : <Button type="button" variant="secondary" disabled={disabled || status!=='idle'} onClick={start}><Mic size={16}/> Start recording</Button>}
   </div>
