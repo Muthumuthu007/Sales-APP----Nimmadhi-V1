@@ -6,6 +6,7 @@ export const adminModules = [
 ];
 export function canAccessModule(access,module) {return !access?.restricted || access.modules?.includes(module);}
 export function canAccessAdminPath(access,path) {
+ if(path.toLowerCase().replace(/\/$/,'')==='/ask-sales')return !access?.restricted || ['SALES_RECORD','OUTLET_DASHBOARD','DISPATCH'].some(module=>canAccessModule(access,module));
  const match=adminModules.find(([, ,route])=>path.toLowerCase()===route || path.toLowerCase().startsWith(route+'/'));
  return !access?.restricted || Boolean(match && canAccessModule(access,match[0]));
 }
@@ -13,4 +14,4 @@ export function firstAdminPath(access) {return adminModules.find(([module])=>can
 export function savedAdminAccess(storage) {try{return JSON.parse(storage.getItem('adminAccess') || 'null');}catch{return null;}}
 
 export function isReadOnlyAdmin(access) {return Boolean(access?.restricted && access.accessMode==='READ_ONLY');}
-export function isAdminReadRequest(method,url) {const verb=String(method || 'get').toUpperCase();const path=String(url || '').split('?')[0].replace(/\/$/,'');return ['GET','HEAD','OPTIONS'].includes(verb) || (verb==='POST' && ['/manager/employees/list','/outlet/employees/list'].includes(path));}
+export function isAdminReadRequest(method,url) {const verb=String(method || 'get').toUpperCase();const path=String(url || '').split('?')[0].replace(/\/$/,'');return ['GET','HEAD','OPTIONS'].includes(verb) || (verb==='POST' && ['/manager/employees/list','/outlet/employees/list','/manager/ask-sales','/outlet/voice-order/transcribe'].includes(path));}

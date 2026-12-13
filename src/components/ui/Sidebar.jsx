@@ -2,7 +2,7 @@ import api from '../../api/axios';
 import {canAccessAdminPath} from '../../auth/adminAccess';
 import React, { useContext, useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, ShoppingCart, CalendarDays, X, Truck, CreditCard, Store, UserPlus, UsersRound, Gift, BadgeIndianRupee, ClipboardCheck, QrCode, Factory, PackageCheck } from 'lucide-react';
+import { LayoutDashboard, ShoppingCart, CalendarDays, X, Truck, CreditCard, Store, UserPlus, UsersRound, Gift, BadgeIndianRupee, ClipboardCheck, QrCode, Factory, PackageCheck, MessageSquare } from 'lucide-react';
 import { AuthContext } from '../../context/AuthContext';
 import './Sidebar.css';
 
@@ -13,6 +13,7 @@ const Sidebar = ({ isOpen, onClose, modal=true, onPointerEnter, onPointerLeave }
   useEffect(()=>{if(role==='MANAGER' || role==='GODOWN')return;let alive=true;api.get('/outlet/workspace').then(data=>{if(alive)setGodownWorkspace(data.locationType==='GODOWN');}).catch(()=>{});return()=>{alive=false;};},[role]);
 
   const managerLinks = [
+    { to: '/ask-sales', icon: <MessageSquare size={20}/>, label: 'Ask Sales' },
     { to: '/sales-record', icon: <ClipboardCheck size={20}/>, label: 'Sales Record' },
     { to: '/dashboard', icon: <LayoutDashboard size={20} />, label: 'Dashboard' },
     { to: '/factory-management', icon: <Factory size={20} />, label: 'Factory Management' },

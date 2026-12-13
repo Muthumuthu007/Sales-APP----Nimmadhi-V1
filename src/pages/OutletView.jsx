@@ -1,3 +1,4 @@
+import VoiceOrder from '../components/VoiceOrder';
 import ProductCode from '../components/ProductCode';
 import {ProductMrpContext} from '../context/ProductMrpContext';
 import {refreshOptionPrices} from '../utils/catalogueRefresh';
@@ -978,6 +979,18 @@ const OutletView = () => {
     }
   };
 
+  const addOrderLine = (productId, count, size) => {
+    setItems(current => {
+      const index = current.findIndex(item => item.product_id === productId
+        && JSON.stringify(item.customSize) === JSON.stringify(size));
+      return index < 0
+        ? [...current, {product_id:productId, quantity:count, ...(size ? {customSize:size} : {})}]
+        : current.map((item, i) => i === index ? {...item, quantity:item.quantity + count} : item);
+    });
+    setApiError(null);
+    setSuccessMsg(null);
+  };
+
   const handleAddItem = () => {
     if (!selectedProduct) {
       setApiError('Please select a product.');
@@ -997,16 +1010,9 @@ const OutletView = () => {
       try{size=customOrderSize(productOptions.find(option=>option.value===selectedProduct)?.label,customSize);}
       catch(error){setApiError(error.message);return;}
     }
-    const existingIndex = items.findIndex(item => item.product_id === selectedProduct && JSON.stringify(item.customSize) === JSON.stringify(size));
-    if (existingIndex >= 0) {
-      setItems(items.map((item, index) => index === existingIndex ? { ...item, quantity: item.quantity + Number(quantity) } : item));
-    } else {
-      setItems([...items, { product_id: selectedProduct, quantity: Number(quantity), ...(size ? { customSize: size } : {}) }]);
-    }
+    addOrderLine(selectedProduct, Number(quantity), size);
     setSelectedProduct('');
     setQuantity(1);
-    setApiError(null);
-    setSuccessMsg(null);
   };
 
   const removeItem = (idxToRemove) => {
@@ -1122,6 +1128,7 @@ const OutletView = () => {
               <div className="order-builder-workspace" style={{gridTemplateColumns:'minmax(0, 1fr)'}}>
                 <section className="order-builder-selection">
                   <div className="order-builder-section-label"><span>1</span><div><strong>Product and quantity</strong><small>Select a main group, subgroup and product</small></div></div>
+                  <VoiceOrder options={productOptions} onAdd={addOrderLine} disabled={isSubmitting || catalogueLoading || Boolean(catalogueError)} />
                   <GroupedProductPicker searchAll label="Order product" options={productOptions} value={selectedProduct} onChange={setSelectedProduct} placeholder="Search by product code or name…" />
                   <Select label="Size option" value={customized ? 'CUSTOM' : 'STANDARD'} onChange={(event) => setCustomized(event.target.value === 'CUSTOM')} options={[{ value: 'STANDARD', label: 'Standard product size' }, { value: 'CUSTOM', label: 'Customized size' }]} />
                   {customized && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem' }}>

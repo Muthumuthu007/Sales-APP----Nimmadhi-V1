@@ -1,0 +1,12 @@
+.ask-sales { display:grid; gap:1rem; max-width:56rem; margin:auto; }
+.ask-sales h1,.ask-sales p { margin:0; }
+.ask-sales header,.ask-sales-examples,.ask-sales-actions { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; }
+.ask-sales-examples button { padding:.5rem .75rem; border:1px solid var(--color-border); background:var(--color-surface); color:inherit; border-radius:.55rem; cursor:pointer; }
+.ask-sales-form,.ask-sales-history,.ask-sales-history article { display:grid; gap:.75rem; }
+.ask-sales-form,.ask-sales-history article { padding:1rem; border:1px solid var(--color-border); border-radius:.75rem; background:var(--color-surface); }
+.ask-sales-form label,.ask-sales-question { font-weight:650; }
+.ask-sales-form textarea { width:100%; padding:.65rem; border:1px solid var(--color-border); border-radius:.4rem; font:inherit; background:var(--color-background); color:inherit; }
+.ask-sales-answer { white-space:pre-wrap; overflow-wrap:anywhere; }
+.ask-sales-history summary { cursor:pointer; }
+.ask-sales-history dl { display:grid; grid-template-columns:1fr auto; max-width:30rem; gap:.4rem 1rem; }
+.ask-sales-history dd { margin:0; font-variant-numeric:tabular-nums; }

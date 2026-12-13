@@ -58,7 +58,7 @@ const Login = () => {
         setError('Unauthorized role detected.');
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.response?.data?.detail || err.message || 'Login failed. Please verify credentials.');
+      setError(err.response?.data?.message || err.response?.data?.detail || err.response?.data?.error || err.message || 'Login failed. Please verify credentials.');
     } finally {
       setIsLoading(false);
     }

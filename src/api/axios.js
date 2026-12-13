@@ -2,8 +2,7 @@ import {isReadOnlyAdmin,isAdminReadRequest,savedAdminAccess} from '../auth/admin
 import axios from 'axios';
 
 const api = axios.create({
-  // Hard-coded to exactly 8001 to resolve Vite Environment Variable caching without requiring a complete server restart
-  baseURL: 'https://du1y1zjjif5t6.cloudfront.net/api',
+  baseURL: import.meta.env?.VITE_SALES_API_URL || 'https://du1y1zjjif5t6.cloudfront.net/api',
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',

@@ -36,7 +36,7 @@ test('every assignable manager menu destination has its own permission option',a
  const {readFile}=await import('node:fs/promises');
  const sidebar=await readFile(new URL('../components/ui/Sidebar.jsx',import.meta.url),'utf8');
  const menu=sidebar.match(/const managerLinks = \[([\s\S]*?)\n {2}\];/)[1];
- const routes=[...menu.matchAll(/to: '([^']+)'/g)].map(match=>match[1]).filter(route=>route!=='/admin-management');
+ const routes=[...menu.matchAll(/to: '([^']+)'/g)].map(match=>match[1]).filter(route=>!['/admin-management','/ask-sales'].includes(route));
  assert.deepEqual(new Set(adminModules.map(([, ,route])=>route)),new Set(routes));
 });
 
@@ -52,4 +52,11 @@ test('combo dashboard has a separate assignable permission',()=>{
  assert.equal(firstAdminPath(access),'/combos');assert.equal(canAccessAdminPath(access,'/combos'),true);
  assert.equal(canAccessAdminPath(access,'/complimentary-products'),false);
  assert.equal(canAccessAdminPath({restricted:true,modules:['COMPLIMENTARY_PRODUCTS']},'/combos'),false);
+});
+
+test('Ask Sales inherits report permissions for restricted admins',()=>{
+ assert.ok(canAccessAdminPath({restricted:true,modules:['SALES_RECORD']},'/ask-sales'));
+ assert.ok(canAccessAdminPath({restricted:true,modules:['OUTLET_DASHBOARD']},'/ask-sales'));
+ assert.ok(canAccessAdminPath({restricted:true,modules:['DISPATCH']},'/ask-sales'));
+ assert.equal(canAccessAdminPath({restricted:true,modules:['ORDERS']},'/ask-sales'),false);
 });
