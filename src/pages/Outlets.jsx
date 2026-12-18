@@ -69,7 +69,15 @@ const Outlets = () => {
   const [newGroupIds, setNewGroupIds] = useState([]);
   const [groupBusy, setGroupBusy] = useState(false);
   const [groupError, setGroupError] = useState('');
+  const [groupSearch, setGroupSearch] = useState('');
+  const groupSearchTerms = groupSearch.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const matchingGroups = (groupAccess?.groups || []).filter((group) => {
+    if (group.groupKind === 'MAIN') return false;
+    const label = `${group.groupPath || ''} ${group.groupName || ''} ${group.mainGroupName || ''}`.toLowerCase();
+    return groupSearchTerms.every((term) => label.includes(term));
+  });
   const openGroupAssignment = async (outlet) => {
+    setGroupSearch('');
     setGroupOutlet(outlet); setGroupAccess(null); setNewGroupIds([]); setGroupError(''); setGroupBusy(true);
     try { const access=await fetchOutletProductGroups(outlet.outletId); setGroupAccess(access);setNewGroupIds(outletGroupSelection(access)); }
     catch (err) { setGroupError(err.response?.data?.error || 'Unable to load product groups. Please reopen and try again.'); }
@@ -323,8 +331,12 @@ const Outlets = () => {
         {groupError && <div className="outlets-alert" role="alert">{groupError}</div>}
         {groupBusy && !groupAccess && <p>Loading product groups…</p>}
         {groupAccess?.unrestricted && <p>{groupAccess.canConfigureGodown ? 'This godown currently has access to all groups. Select the groups to assign; saving will limit its product list to those groups.' : 'This location currently has access to all product groups. Uncheck the groups you want to remove.'}</p>}
+        {groupAccess && <Input label="Search product groups" type="search" placeholder="Search group or subgroup name"
+          value={groupSearch} onChange={(event) => setGroupSearch(event.target.value)} />}
+        {groupAccess && groupSearchTerms.length > 0 && matchingGroups.length === 0 &&
+          <p role="status">No groups match your search.</p>}
         <div className="outlets-product-groups">
-          <ProductionGroupChoices groups={groupAccess?.groups || []} renderGroup={(group) => {
+          <ProductionGroupChoices groups={matchingGroups} renderGroup={(group) => {
             const assigned = groupAccess.allowedGroupIds.includes(group.groupId);
             const checked = newGroupIds.includes(group.groupId);
             return <label key={group.groupId} className={`outlets-product-group ${checked ? 'selected' : ''}`}>
