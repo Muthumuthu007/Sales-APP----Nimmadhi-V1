@@ -1,0 +1,42 @@
+.pending-payments-table.table th,
+.pending-payments-table.table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pending-payments-table.table .pending-payments-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.pending-payments-table.table .pending-payments-action .btn {
+  max-width: 100%;
+  white-space: normal;
+}
+
+@media (min-width: 901px) {
+  .pending-payments-table.table {
+    table-layout: fixed;
+    min-width: 0;
+  }
+
+  .pending-payments-table.table th,
+  .pending-payments-table.table td {
+    padding-inline: clamp(.45rem, .7vw, .85rem);
+  }
+
+  .pending-payments-table th.pending-payments-outlet { width: 13%; }
+  .pending-payments-table th.pending-payments-invoice { width: 12%; }
+  .pending-payments-table th.pending-payments-customer { width: 14%; }
+  .pending-payments-table th.pending-payments-date { width: 8%; }
+  .pending-payments-table th.pending-payments-amount { width: 8%; }
+  .pending-payments-table th.pending-payments-action { width: 11%; }
+
+  .pending-payments-table.table .mrp-column {
+    width: 8%;
+    min-width: 0;
+  }
+
+  .pending-payments-table.table .mrp-column .product-mrp {
+    white-space: normal !important;
+  }
+}

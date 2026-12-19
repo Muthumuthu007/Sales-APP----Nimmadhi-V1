@@ -4,9 +4,13 @@ import { Card, CardHeader, CardContent } from '../components/ui/Card';
 import { LoadingState } from '../components/ui/StateContainers';
 import { fetchDashboardSummary, fetchOrders, fetchOutlets } from '../api/manager';
 import { outletLabel } from '../utils/outlets';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Package, Truck, CheckCircle, AlertTriangle, TrendingUp, DollarSign } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { Package, Truck, CheckCircle, AlertTriangle, DollarSign } from 'lucide-react';
 import './Dashboard.css';
+
+const unitFormat = new Intl.NumberFormat('en-IN');
+const dayFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dayLabel = date => dayFormat.format(new Date(date + 'T00:00:00Z'));
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -19,37 +23,27 @@ const Dashboard = () => {
     let isMounted = true;
     
     const loadDashboardData = async () => {
-      try {
-        const [summaryResponse, pendingResponse, outletsResponse] = await Promise.all([
-          fetchDashboardSummary(),
-          fetchOrders('PENDING'),
-          fetchOutlets(),
-        ]);
-        
-        if (isMounted) {
-          setStats({
-            pending: summaryResponse.pendingOrders || 0,
-            partial: summaryResponse.partialOrders || 0,
-            approved: summaryResponse.approvedOrders || 0,
-            approvedNotDispatched: summaryResponse.approvedNotDispatched || 0,
-            deadStock: summaryResponse.deadStockItems || 0,
-            todaySales: `${summaryResponse.todaySales || 0} units`,
-            salesTrend: summaryResponse.salesTrend || []
-          });
-          
-          const list = Array.isArray(pendingResponse) ? pendingResponse : (pendingResponse?.orders || []);
-          setPendingOrders(list);
-          setOutlets(outletsResponse?.outlets || []);
-          setLoading(false);
-        }
-      } catch (err) {
-        console.error("Dashboard pull failed", err);
-        if (isMounted) {
-          setStats({ pending: 0, partial: 0, approved: 0, approvedNotDispatched: 0, deadStock: 0, todaySales: '0 units', salesTrend: [] });
-          setPendingOrders([]);
-          setLoading(false);
-        }
-      }
+      const [summaryResult, pendingResult, outletsResult] = await Promise.allSettled([
+        fetchDashboardSummary(),
+        fetchOrders('PENDING'),
+        fetchOutlets(),
+      ]);
+      if (!isMounted) return;
+
+      const summary = summaryResult.value;
+      const pending = pendingResult.value;
+      setStats({
+        pending: summary?.pendingOrders ?? '—',
+        partial: summary?.partialOrders ?? '—',
+        approved: summary?.approvedOrders ?? '—',
+        approvedNotDispatched: summary?.approvedNotDispatched ?? '—',
+        deadStock: summary?.deadStockItems ?? '—',
+        todaySales: summary ? `${summary.todaySales ?? 0} units` : '—',
+        factoryDispatchTrend: summary?.factoryDispatchTrend,
+      });
+      setPendingOrders(Array.isArray(pending) ? pending : pending?.orders || []);
+      setOutlets(outletsResult.value?.outlets || []);
+      setLoading(false);
     };
     
     loadDashboardData();
@@ -87,19 +81,30 @@ const Dashboard = () => {
 
       <div className="charts-grid">
         <Card className="chart-card">
-          <CardHeader title="Sales activity (units, last 7 days)" />
-          <CardContent className="chart-container">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={stats.salesTrend || []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'var(--color-text-muted)' }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--color-text-muted)' }} />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: 'var(--color-surface)', borderRadius: '8px', border: 'none', boxShadow: 'var(--shadow-md)' }}
-                />
-                <Line type="monotone" dataKey="sales" stroke="var(--color-primary)" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-              </LineChart>
-            </ResponsiveContainer>
+          <CardHeader title="Factory dispatch (last 7 days)" />
+          <CardContent>
+            {stats.factoryDispatchTrend ? (
+              <>
+                <p className="dispatch-chart-total">
+                  <strong>{unitFormat.format(stats.factoryDispatchTrend.reduce((total, day) => total + day.units, 0))}</strong>
+                  {' '}units recorded leaving the factory
+                </p>
+                <div className="chart-container">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={stats.factoryDispatchTrend}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
+                      <XAxis dataKey="date" tickFormatter={dayLabel} axisLine={false} tickLine={false} tick={{ fill: 'var(--color-text-muted)', fontSize: 12 }} />
+                      <YAxis width={44} allowDecimals={false} domain={[0, maximum => Math.max(1, maximum)]} axisLine={false} tickLine={false} tick={{ fill: 'var(--color-text-muted)', fontSize: 12 }} />
+                      <Tooltip labelFormatter={dayLabel} formatter={units => [unitFormat.format(units), 'Units dispatched']}
+                        contentStyle={{ backgroundColor: 'var(--color-surface)', borderRadius: '8px', border: 'none' }} />
+                      <Bar dataKey="units" fill="var(--color-primary)" radius={[4, 4, 0, 0]} maxBarSize={48} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </>
+            ) : (
+              <p className="dispatch-chart-total">Factory dispatch quantities are unavailable right now.</p>
+            )}
           </CardContent>
         </Card>
 

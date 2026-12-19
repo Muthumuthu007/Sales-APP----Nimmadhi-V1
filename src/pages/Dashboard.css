@@ -127,3 +127,7 @@
     grid-template-columns: 1fr;
   }
 }
+
+.chart-card { min-width: 0; }
+.dispatch-chart-total { margin: 0 0 .75rem; color: var(--color-text-muted); }
+.dispatch-chart-total strong { color: var(--color-text-main); font-size: 1.4rem; }
