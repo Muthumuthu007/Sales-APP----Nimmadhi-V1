@@ -1131,7 +1131,7 @@ const OutletView = () => {
                 <section className="order-builder-selection">
                   <div className="order-builder-section-label"><span>1</span><div><strong>Product and quantity</strong><small>Select a main group, subgroup and product</small></div></div>
                   <VoiceOrder options={productOptions} onAdd={addOrderLine} disabled={isSubmitting || catalogueLoading || Boolean(catalogueError)} />
-                  <GroupedProductPicker codeKeypad searchAll label="Order product" options={productOptions} value={selectedProduct} onChange={setSelectedProduct} placeholder="Search by product code or name…" />
+                  <GroupedProductPicker codeKeypad searchAll label="Order product" options={productOptions} value={selectedProduct} onChange={productId => { setSelectedProduct(productId); setApiError(null); }} placeholder="Search by product code or name…" />
                   <Select label="Size option" value={customized ? 'CUSTOM' : 'STANDARD'} onChange={(event) => setCustomized(event.target.value === 'CUSTOM')} options={[{ value: 'STANDARD', label: 'Standard product size' }, { value: 'CUSTOM', label: 'Customized size' }]} />
                   {customized && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem' }}>
                     <Input label="Length" type="number" min="0.01" step="0.01" value={customSize.length} onChange={(event) => setCustomSize({ ...customSize, length: event.target.value })} />
@@ -1141,7 +1141,7 @@ const OutletView = () => {
                   </div>}
                   <div className="order-builder-add-row">
                     <Input id="order-create-quantity" label="Quantity" type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-                    <Button className="order-builder-add-button" onClick={handleAddItem} disabled={isSubmitting}><Plus size={18} /> Add item</Button>
+                    <Button className="order-builder-add-button" onClick={handleAddItem} disabled={isSubmitting || !selectedProduct}><Plus size={18} /> Add item</Button>
                   </div>
                 </section>
               </div>
@@ -1150,7 +1150,7 @@ const OutletView = () => {
                 <div className="order-builder-summary-heading"><PackageSearch size={19} /><div><h4>Order summary</h4><span>{items.length} {items.length === 1 ? 'product' : 'products'} selected</span></div></div>
                 {items.length === 0 ? (
                   <div className="order-builder-empty">
-                    Select a group and add products to begin your order.
+                    Select a product, then tap Add item to begin your order.
                   </div>
                 ) : (
                   <div className="order-builder-items">

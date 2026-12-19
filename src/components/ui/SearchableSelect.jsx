@@ -39,15 +39,19 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
   const navigableOptions=entries.filter(entry=>entry.kind==='product').map(entry=>entry.option);
   const activeOption=navigableOptions[Math.min(activeIndex,Math.max(0,navigableOptions.length-1))];
   const choose=option=>{if(!option)return;onChange(option.value);setIsOpen(false);setSearch('');setActiveIndex(0);document.getElementById(`${listId}-trigger`)?.focus();};
+  function moveActive(nextIndex) {
+    const next = Math.max(0, Math.min(nextIndex, navigableOptions.length - 1));
+    setActiveIndex(next);
+    document.getElementById(`${listId}-option-${next}`)?.scrollIntoView({ block: 'nearest' });
+  }
   const searchKeys=event=>{
     if(['Enter','ArrowDown','ArrowUp','Escape'].includes(event.key)){event.preventDefault();event.stopPropagation();}
-    if(event.key==='ArrowDown')setActiveIndex(index=>Math.max(0,Math.min(index+1,navigableOptions.length-1)));
-    if(event.key==='ArrowUp')setActiveIndex(index=>Math.max(0,index-1));
+    if(event.key==='ArrowDown')moveActive(activeIndex + 1);
+    if(event.key==='ArrowUp')moveActive(activeIndex - 1);
     if(event.key==='Enter')choose(activeOption);
     if(event.key==='Escape'){setIsOpen(false);document.getElementById(`${listId}-trigger`)?.focus();}
     if(event.key==='Tab' && !codeKeypad)setIsOpen(false);
   };
-  useEffect(()=>{if(isOpen)document.getElementById(`${listId}-option-${activeIndex}`)?.scrollIntoView({block:'nearest'});},[activeIndex,isOpen,listId]);
   const selectedOption = options.find(opt => opt.value === value);
 
   return (
@@ -69,7 +73,7 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
         </button>
 
         {isOpen && (
-          <div className="select-dropdown">
+          <div className={`select-dropdown${codeKeypad ? ' select-dropdown--product-code' : ''}`}>
             {codeKeypad && <button type="button" className="select-search-mode" onClick={changeSearchMode}>
               {codeMode ? 'Search by name' : 'Search by code'}
             </button>}
@@ -79,6 +83,7 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
                 type="text"
                 inputMode={codeMode ? 'numeric' : undefined}
                 pattern={codeMode ? '[0-9]*' : undefined}
+                enterKeyHint={codeMode ? 'done' : undefined}
                 autoComplete="off"
                 placeholder={codeMode ? 'Enter product code…' : 'Search by product name or code…'}
                 aria-label={label ? `Search ${label}` : 'Search products'}
@@ -91,7 +96,7 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
               />
             </div>
             <ul id={listId} className="select-options-list" role="listbox" aria-label={label || 'Products'}>
-              {entries.length?entries.map((entry,index)=>entry.kind==='group'?<li key={`group-${entry.id}-${index}`} className="select-group-label" role="presentation" style={{paddingLeft:`${.75+entry.depth*.65}rem`}}>{entry.label}</li>:<li key={`${entry.option.value}-${index}`} id={`${listId}-option-${navigableOptions.indexOf(entry.option)}`} className={`select-option ${value===entry.option.value?'selected':''} ${activeOption===entry.option?'keyboard-active':''}`} role="option" aria-selected={value===entry.option.value} tabIndex={-1} style={{paddingLeft:`${.75+entry.depth*.65}rem`}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();choose(entry.option);}}} onClick={()=>choose(entry.option)}>{entry.option.productCode && <strong>{entry.option.productCode} · </strong>}{entry.option.label}<ProductMrp item={entry.option}/></li>):<li className="select-no-results">No products match your search</li>}
+              {entries.length?entries.map((entry,index)=>entry.kind==='group'?<li key={`group-${entry.id}-${index}`} className="select-group-label" role="presentation" style={{paddingLeft:`${.75+entry.depth*.65}rem`}}>{entry.label}</li>:<li key={`${entry.option.value}-${index}`} id={`${listId}-option-${navigableOptions.indexOf(entry.option)}`} className={`select-option ${value===entry.option.value?'selected':''} ${activeOption===entry.option && (!codeKeypad || search)?'keyboard-active':''}`} role="option" aria-selected={value===entry.option.value} tabIndex={-1} style={{paddingLeft:`${.75+entry.depth*.65}rem`}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();choose(entry.option);}}} onMouseDown={event => { if (codeKeypad) event.preventDefault(); }} onClick={()=>choose(entry.option)}>{entry.option.productCode && <strong>{entry.option.productCode} · </strong>}{entry.option.label}<ProductMrp item={entry.option}/>{codeKeypad && <span className="select-option-action" aria-hidden="true">Select product</span>}</li>):<li className="select-no-results">No products match your search</li>}
 
             </ul>
           </div>

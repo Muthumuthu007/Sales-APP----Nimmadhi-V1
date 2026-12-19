@@ -165,3 +165,23 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+.select-dropdown--product-code .select-option-action {
+  flex-basis: 100%;
+  color: var(--color-primary, #fbbf24);
+  font-weight: 650;
+}
+
+@media screen and (max-width: 640px) {
+  .select-dropdown--product-code {
+    position: relative;
+    inset: auto;
+    margin-top: .375rem;
+    max-height: none;
+  }
+
+  .select-dropdown--product-code .select-options-list {
+    max-height: 14rem;
+    overscroll-behavior: contain;
+  }
+}
