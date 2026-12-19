@@ -10,6 +10,18 @@ const reportLinks = {
  'Sales Record':'/sales-record',
  'Stock Movement Report':'/outlets/overview',
  'Dispatch History':'/dispatch',
+ 'Employee Directory':'/employees',
+ 'Attendance Summary':'/attendance',
+ 'Invoice Details':'/sales-record',
+ 'Orders':'/orders',
+ 'Load Plans':'/load-plans',
+ 'Pending Payments':'/pending-payments',
+ 'After-sales Cases':'/after-sales',
+ 'Combos':'/combos',
+ 'Discounts':'/discounts',
+ 'Complimentary Offers':'/complimentary-products',
+ 'Outlet Details':'/outlets',
+ 'Payroll Attendance and Incentives':'/salary',
 };
 const examples = [
  'What were the sales for NIM001 this month?',
@@ -22,6 +34,7 @@ const labels = {
  transferOutQty:'Transferred out', closingQty:'Closing stock', consumptionQty:'Consumption',
  balanceAdjustmentQty:'Balance adjustment', productFilter:'Product filter',
  dispatchRecords:'Dispatch records', dispatchedQuantity:'Units dispatched',
+ recordsShown:'Records shown', availableUnits:'Factory units available', reservedUnits:'Factory units reserved', employeeCount:'Matching employees', presentDays:'Present', absentDays:'Absent', pendingDays:'Pending',
 };
 
 export default function AskSales() {
@@ -43,13 +56,19 @@ export default function AskSales() {
   work.current=controller;
   setPending(true);
   if(!retry) setDraft('');
-  const history=messages.filter(message=>message.role==='user' && !message.failed);
+  const history = messages.flatMap((message, index) => {
+   const reply = messages[index + 1];
+   if (message.role !== 'user' || message.failed || reply?.role !== 'assistant' || !reply.text) return [];
+   return [{ question: message.text, reply: reply.text.slice(0, 1600) }];
+  });
   const turn=retry ? messages.at(-1).turn : (messages.at(-1)?.turn ?? 0)+1;
   setMessages(current=>[...(retry ? current.slice(0,-2) : current),{role:'user',text:prompt,turn},
    {role:'assistant',pending:true,turn}]);
   try {
    const response=await api.post('/manager/ask-sales',{
-    question:prompt,previousQuestions:history.slice(-3).map(message=>message.text),
+    question: prompt,
+    previousTurns: history.slice(-6),
+    previousQuestions: history.slice(-3).map(turn => turn.question),
    },{timeout:30000,signal:controller.signal});
    if(!controller.signal.aborted) setMessages(current=>[...current.slice(0,-1),{
     role:'assistant',text:response.answer,sources:response.sources,turn,
@@ -68,14 +87,14 @@ export default function AskSales() {
 
  return <section className="ask-sales" aria-labelledby="ask-sales-title">
   <header className="ask-sales-header">
-   <MessageSquare aria-hidden="true" size={25}/><h1 id="ask-sales-title">Ask Sales</h1>
+   <MessageSquare aria-hidden="true" size={25}/><h1 id="ask-sales-title">Nimmadhi AI</h1>
    <Button type="button" variant="secondary" disabled={pending || !messages.length} onClick={()=>{
     setMessages([]);setDraft('');input.current?.focus();
    }}><Plus size={16} aria-hidden="true"/> New chat</Button>
   </header>
   <div ref={thread} className="ask-sales-history" role="log" aria-label="Conversation" aria-live="polite">
    {!messages.length && <div className="ask-sales-empty">
-    <p>Ask about sales, stock movement, or dispatch for an outlet.</p>
+    <p>What would you like to check? Ask about sales, inventory, dispatch, employees, attendance, or factory records.</p>
     <div className="ask-sales-examples">
      {examples.map(example=><button key={example} type="button" onClick={()=>{
       setDraft(example);input.current?.focus();
@@ -86,13 +105,18 @@ export default function AskSales() {
     key={`${message.turn}-${message.role}`}
     className={`ask-sales-message ask-sales-message--${message.role}`}
    >
-    <span className="ask-sales-sender">{message.role==='user'?'You':'Ask Sales'}</span>
-    <p className="ask-sales-message-text">{message.pending?'Looking up your report…':message.text}</p>
+    <span className="ask-sales-sender">{message.role==='user'?'You':'Nimmadhi AI'}</span>
+    <p className="ask-sales-message-text">{message.pending?'Thinking…':message.text}</p>
     {(message.sources || []).map((source,sourceIndex)=><details key={sourceIndex}>
-     <summary>{source.report} · {source.outletId} · {source.startDate} to {source.endDate}</summary>
+     <summary>{source.report}{source.outletId && ` · ${source.outletId}`}{source.startDate && ` · ${source.startDate} to ${source.endDate}`}</summary>
      <dl>{Object.entries(source.figures || {}).map(([key,value])=><React.Fragment key={key}>
       <dt>{labels[key] || key}</dt><dd>{['totalAmount','taxableAmount'].includes(key) ? '₹' : ''}{value}</dd>
      </React.Fragment>)}</dl>
+     {source.details?.map((row, index) => <dl key={index}>
+      {Object.entries(row).map(([key, value]) => <React.Fragment key={key}>
+       <dt>{key}</dt><dd>{value}</dd>
+      </React.Fragment>)}
+     </dl>)}
      {reportLinks[source.report] && <Link to={reportLinks[source.report]}>Open report area</Link>}
     </details>)}
     {message.retry && index===messages.length-1 &&
@@ -100,7 +124,7 @@ export default function AskSales() {
    </article>)}
   </div>
   <form className="ask-sales-form" onSubmit={event=>{event.preventDefault();void send(draft.trim());}}>
-   <textarea ref={input} aria-label="Message Ask Sales" placeholder="Message Ask Sales…" value={draft}
+   <textarea ref={input} aria-label="Message Nimmadhi AI" placeholder="Message Nimmadhi AI…" value={draft}
     onChange={event=>setDraft(event.target.value)} maxLength={800} rows={2}
     onKeyDown={event=>{
      if(event.key==='Enter' && !event.shiftKey && !event.nativeEvent.isComposing){

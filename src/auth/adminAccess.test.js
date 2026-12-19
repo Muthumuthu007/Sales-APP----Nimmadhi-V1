@@ -54,11 +54,11 @@ test('combo dashboard has a separate assignable permission',()=>{
  assert.equal(canAccessAdminPath({restricted:true,modules:['COMPLIMENTARY_PRODUCTS']},'/combos'),false);
 });
 
-test('Ask Sales inherits report permissions for restricted admins',()=>{
- assert.ok(canAccessAdminPath({restricted:true,modules:['SALES_RECORD']},'/ask-sales'));
- assert.ok(canAccessAdminPath({restricted:true,modules:['OUTLET_DASHBOARD']},'/ask-sales'));
- assert.ok(canAccessAdminPath({restricted:true,modules:['DISPATCH']},'/ask-sales'));
- assert.equal(canAccessAdminPath({restricted:true,modules:['ORDERS']},'/ask-sales'),false);
+test('Nimmadhi AI is visible to the main admin only',()=>{
+ assert.ok(canAccessAdminPath(null,'/ask-sales'));
+ for (const modules of [['SALES_RECORD'], ['ORDERS', 'EMPLOYEES'], ['ATTENDANCE', 'SALARY']]) {
+  assert.equal(canAccessAdminPath({restricted:true,modules},'/ask-sales'),false);
+ }
 });
 
 test('My Attendance is available only to sub-admins with a linked employee',()=>{

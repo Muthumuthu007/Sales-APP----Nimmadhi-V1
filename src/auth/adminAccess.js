@@ -7,7 +7,7 @@ export const adminModules = [
 export function canAccessModule(access,module) {return !access?.restricted || access.modules?.includes(module);}
 export function canAccessAdminPath(access,path) {
  if(path === '/my-attendance')return true;
- if(path.toLowerCase().replace(/\/$/,'')==='/ask-sales')return !access?.restricted || ['SALES_RECORD','OUTLET_DASHBOARD','DISPATCH'].some(module=>canAccessModule(access,module));
+ if(path.toLowerCase().replace(/\/$/,'')==='/ask-sales')return !access?.restricted;
  const match=adminModules.find(([, ,route])=>path.toLowerCase()===route || path.toLowerCase().startsWith(route+'/'));
  return !access?.restricted || Boolean(match && canAccessModule(access,match[0]));
 }

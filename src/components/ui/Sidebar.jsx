@@ -14,7 +14,7 @@ const Sidebar = ({ isOpen, onClose, modal=true, onPointerEnter, onPointerLeave }
 
   const managerLinks = [
     { to: '/my-attendance', icon: <ClipboardCheck size={20}/>, label: 'My Attendance' },
-    { to: '/ask-sales', icon: <MessageSquare size={20}/>, label: 'Ask Sales' },
+    { to: '/ask-sales', icon: <MessageSquare size={20}/>, label: 'Nimmadhi AI' },
     { to: '/sales-record', icon: <ClipboardCheck size={20}/>, label: 'Sales Record' },
     { to: '/dashboard', icon: <LayoutDashboard size={20} />, label: 'Dashboard' },
     { to: '/factory-management', icon: <Factory size={20} />, label: 'Factory Management' },
