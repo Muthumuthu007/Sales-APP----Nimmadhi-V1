@@ -1,7 +1,9 @@
+import AttendanceNotifications from './AttendanceNotifications';
+import {canAccessAdminPath, isReadOnlyAdmin} from '../../auth/adminAccess';
 import React, { useContext } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import './TopBar.css';
-import { User, Bell, LogOut, Menu } from 'lucide-react';
+import { User, LogOut, Menu } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const TopBar = ({ onMenuClick, onMenuPointerEnter, onMenuPointerLeave, menuOpen = false }) => {
@@ -35,10 +37,8 @@ const TopBar = ({ onMenuClick, onMenuPointerEnter, onMenuPointerLeave, menuOpen 
           <LogOut size={16} />
           <span className="logout-label">Logout</span>
         </button>
-        <button className="icon-btn" aria-label="Notifications">
-          <Bell size={20} />
-          <span className="badge-dot"></span>
-        </button>
+        {role === 'MANAGER' && canAccessAdminPath(adminAccess, '/attendance') &&
+          <AttendanceNotifications readOnly={isReadOnlyAdmin(adminAccess)} />}
         <div className="user-profile">
           <div className="avatar">
             <User size={18} />

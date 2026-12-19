@@ -1,3 +1,4 @@
+import { fetchManagerEmployees, fetchOutlets } from '../../api/employees';
 import React,{useCallback,useEffect,useState} from 'react';
 import api from '../../api/axios';
 import {adminModules} from '../../auth/adminAccess';
@@ -5,10 +6,22 @@ import {Card,CardHeader,CardContent} from '../../components/ui/Card';
 import {Input,Select} from '../../components/ui/Input';
 import {Button} from '../../components/ui/Button';
 import {Table} from '../../components/ui/Table';
-const emptyForm={accessMode:'READ_WRITE',name:'',username:'',password:'',allowedModules:[],allowedLocations:[]};
+const emptyForm={accessMode:'READ_WRITE',name:'',username:'',password:'',allowedModules:[],allowedLocations:[],attendanceEmployee:null};
 const locationLabel=value=>value==='__UNASSIGNED__'?'Unassigned outlets':value;
 export default function ScopedAdminManagement(){
  const [form,setForm]=useState(emptyForm),[editing,setEditing]=useState(''),[admins,setAdmins]=useState([]),[locations,setLocations]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const [outlets,setOutlets]=useState([]),[employees,setEmployees]=useState([]);
+ const attendanceOutlet=form.attendanceEmployee?.outletId || '';
+ useEffect(()=>{let current=true;fetchOutlets({ignoreLocationScope:true}).then(data=>{
+  if(current)setOutlets(data.outlets || []);
+ }).catch(()=>{if(current)setError('Unable to load attendance outlets.');});return()=>{current=false;};},[]);
+ useEffect(()=>{
+  let current=true;
+  if(attendanceOutlet)fetchManagerEmployees(attendanceOutlet).then(data=>{
+   if(current)setEmployees((Array.isArray(data)?data:data.employees || []).filter(employee=>employee.isActive!==false && !employee.isTransferred));
+  }).catch(()=>{if(current)setError('Unable to load employee records for that outlet.');});
+  return()=>{current=false;};
+ },[attendanceOutlet]);
  const load=useCallback(async()=>{try{const data=await api.get('/manager/admins',{ignoreLocationScope:true});setAdmins(data.admins || []);setLocations(data.locations || []);}catch(err){setError(err.response?.data?.error || 'Unable to load admin permissions.');}},[]);
  useEffect(()=>{load();},[load]);
  const toggle=(field,value)=>setForm(current=>({...current,[field]:current[field].includes(value)?current[field].filter(item=>item!==value):[...current[field],value]}));
@@ -20,10 +33,11 @@ export default function ScopedAdminManagement(){
   if(!editing && form.password.length<8)issues.push('Admin password must contain at least 8 characters.');
   if(!form.allowedModules.length)issues.push('Select at least one allowed module.');
   if(!form.allowedLocations.length)issues.push('Select at least one allowed location.');
+  if(form.attendanceEmployee && !form.attendanceEmployee.empId)issues.push('Choose the employee record for attendance.');
   if(issues.length){setError(issues.join(' '));return;}
   setBusy(true);
   try{
-   if(editing)await api.patch(`/manager/admins/${encodeURIComponent(editing)}`,{name:form.name.trim(),allowedModules:form.allowedModules,allowedLocations:form.allowedLocations,accessMode:form.accessMode});
+   if(editing)await api.patch(`/manager/admins/${encodeURIComponent(editing)}`,{name:form.name.trim(),allowedModules:form.allowedModules,allowedLocations:form.allowedLocations,accessMode:form.accessMode,attendanceEmployee:form.attendanceEmployee});
    else await api.post('/manager/admins',{...form,name:form.name.trim(),username:form.username.trim()});
    setMessage(editing?'Admin permissions updated immediately. Sign in again to refresh the menu.':'Restricted admin created. They can sign in using the username and password entered here.');setForm(emptyForm);setEditing('');await load();
   }catch(err){setError(err.response?.data?.error || JSON.stringify(err.response?.data || {}) || 'Unable to save admin.');}
@@ -41,6 +55,12 @@ export default function ScopedAdminManagement(){
  <p>{form.accessMode==='READ_ONLY'?'Can view selected modules and reports. Cannot create, edit, approve, dispatch or delete.':'Can view and make changes within the selected modules and locations.'}</p>
  <fieldset disabled={busy}><legend>Allowed modules</legend><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,210px),1fr))',gap:'0.75rem'}}>{adminModules.map(([id,label])=><label key={id}><input type="checkbox" checked={form.allowedModules.includes(id)} onChange={()=>toggle('allowedModules',id)} /> {label}</label>)}</div></fieldset>
  <fieldset disabled={busy}><legend>Allowed locations</legend><p>Assign city/region names to outlets first in Outlets → Assign location.</p><div style={{display:'flex',gap:'1rem',flexWrap:'wrap'}}>{locations.map(location=><label key={location}><input type="checkbox" checked={form.allowedLocations.includes(location)} onChange={()=>toggle('allowedLocations',location)} /> {locationLabel(location)}</label>)}</div></fieldset>
+ <Select label="Attendance outlet" value={attendanceOutlet} disabled={busy}
+   options={[{value:'',label:'No attendance linked'},...outlets.filter(outlet=>form.allowedLocations.includes(outlet.locationName?.trim() || '__UNASSIGNED__')).map(outlet=>({value:outlet.outletId,label:`${outlet.outletName || outlet.outletId} (${outlet.outletId})`}))]}
+   onChange={event=>{setEmployees([]);setForm({...form,attendanceEmployee:event.target.value ? {outletId:event.target.value,empId:''} : null});}} />
+ {attendanceOutlet && <Select label="Employee record for attendance" value={form.attendanceEmployee.empId || ''} disabled={busy}
+   options={[{value:'',label:'Choose the admin’s employee record'},...employees.map(employee=>({value:employee.empId,label:`${employee.name || employee.employeeName || employee.empId}`}))]}
+   onChange={event=>setForm({...form,attendanceEmployee:{outletId:attendanceOutlet,empId:event.target.value}})} />}
  {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
  <div style={{display:'flex',gap:'1rem'}}><Button type="submit" disabled={busy}>{busy?'Saving…':editing?'Save admin permissions':'Create admin login'}</Button>{editing && <Button type="button" variant="secondary" onClick={()=>{setEditing('');setForm(emptyForm);}}>Cancel edit</Button>}</div>
  </form></CardContent></Card>

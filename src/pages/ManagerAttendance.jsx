@@ -4,10 +4,11 @@ import {combineAttendanceReports} from '../utils/attendanceLocations';
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { CalendarDays, Camera, CheckCircle2, Clock3, ImageOff, MapPin, UsersRound, XCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '../components/ui/Card';
+import { Modal } from '../components/ui/Modal';
 import { Button } from '../components/ui/Button';
 import { Input, Select } from '../components/ui/Input';
 import { ErrorState, LoadingState } from '../components/ui/StateContainers';
-import { fetchManagerAttendance, fetchOutlets } from '../api/employees';
+import { fetchManagerAttendance, fetchOutlets, resolveMissedCheckout } from '../api/employees';
 import { outletLabel } from '../utils/outlets';
 import './ManagerAttendance.css';
 
@@ -24,6 +25,9 @@ const ManagerAttendance = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [selectedRecord, setSelectedRecord] = useState(null);
+  const [review, setReview] = useState(null);
+  const [reviewError, setReviewError] = useState('');
+  const [savingReview, setSavingReview] = useState(false);
 
   const loadReport = useCallback(async () => {
     if(!outletsReady || !date)return;
@@ -47,6 +51,23 @@ const ManagerAttendance = () => {
   }, []);
 
   useEffect(()=>{const tracker=loadSequence;loadReport();return()=>{tracker.current++;};},[loadReport]);
+
+  const saveReview = async (event) => {
+    event.preventDefault();
+    if (savingReview || !review?.closingAt || !review.reason.trim()) return;
+    setSavingReview(true);
+    setReviewError('');
+    try {
+      const { outletId, empId, date } = review.record;
+      await resolveMissedCheckout({ outletId, empId, date, closingAt: `${review.closingAt}:00+05:30`, reason: review.reason });
+      setReview(null);
+      await loadReport();
+    } catch (err) {
+      setReviewError(err.response?.data?.error || 'Unable to save the closing time.');
+    } finally {
+      setSavingReview(false);
+    }
+  };
 
   const outletOptions = useMemo(() => [
     { value: '', label: 'All outlets' },
@@ -93,6 +114,7 @@ const ManagerAttendance = () => {
                 <Metric icon={<CalendarDays size={20} />} label="Attendance records" value={summary.attendanceRecords || 0} />
                 <Metric icon={<CheckCircle2 size={20} />} label="Present records" value={summary.presentRecords || 0} tone="#10b981" />
                 <Metric icon={<XCircle size={20} />} label="Absent records" value={summary.absentRecords || 0} tone="#ef4444" />
+                <Metric icon={<Clock3 size={20} />} label="Missed clock-outs" value={summary.missedCheckoutRecords || 0} />
               </div>
             </CardContent>
           </Card>
@@ -112,13 +134,22 @@ const ManagerAttendance = () => {
             <CardContent className="attendance-table-wrap">
               <table className="attendance-table attendance-records-table">
                 <thead><tr><th>Date</th><th>Employee</th><th>Location</th><th>Outlet</th><th>Presence</th><th>Status</th><th>Opening</th><th>Closing</th><th>Hours worked</th><th>Pay deduction</th><th>Mode</th><th>Distance</th><th>Selfie</th></tr></thead>
-                <tbody>{report.attendance?.length ? report.attendance.map((record, index) => <tr key={`${record.outletId}-${record.empId}-${record.date}-${index}`}><td className="attendance-date-cell">{record.date}</td><td><strong>{record.employeeName}</strong><span className="attendance-role">{record.role || (record.workType === 'FIELD' ? 'Field work' : 'Demonstrative employee')}</span></td><td>{record.locationName}</td><td>{record.outletName} ({record.outletId})</td><td><span className={`attendance-status ${record.present ? 'is-present' : 'is-absent'}`}>{record.present ? 'Present' : 'Absent'}</span></td><td><span className={`attendance-status ${record.attendanceStatus === 'ACTIVE' ? 'is-present' : 'is-absent'}`}>{record.attendanceStatus === 'ACTIVE' ? 'Active' : 'Inactive'}</span></td><td>{record.checkIn || '—'}</td><td>{record.closingDate && record.closingDate !== record.date ? `${record.closingDate} ` : ''}{record.checkOut || '—'}</td><td>{record.workedSeconds == null ? '—' : formatHours(record.workedSeconds)}</td><td>{record.salaryDeductionHours ? `${record.salaryDeductionHours}h` : '—'}</td><td>{record.attendanceMode === 'FIELD_SELFIE' ? 'Field selfie' : record.attendanceMode === 'OFFICE_GEOFENCE' ? 'Demonstrative employee geo-fence' : '—'}</td><td>{record.distance === null || record.distance === undefined ? '—' : `${record.distance} m`}</td><td>{record.photoUrl ? <Button variant="secondary" className="attendance-selfie-button" onClick={() => setSelectedRecord(record)}><Camera size={15} /> Opening selfie</Button> : record.hasSelfie ? <span className="attendance-selfie-unavailable"><ImageOff size={15} /> Link unavailable</span> : <span className="text-muted">No selfie</span>}{record.closingPhotoUrl && <Button variant="secondary" className="attendance-selfie-button" onClick={() => setSelectedRecord({ ...record, photoUrl: record.closingPhotoUrl, checkIn: record.checkOut, latitude: record.closingLatitude, longitude: record.closingLongitude, evidenceLabel: 'Closing' })}>Closing selfie</Button>}</td></tr>) : <tr><td colSpan="13" className="attendance-empty-cell">No attendance records in this period.</td></tr>}</tbody>
+                <tbody>{report.attendance?.length ? report.attendance.map((record, index) => <tr key={`${record.outletId}-${record.empId}-${record.date}-${index}`}><td className="attendance-date-cell">{record.date}</td><td><strong>{record.employeeName}</strong><span className="attendance-role">{record.role || (record.workType === 'FIELD' ? 'Field work' : 'Demonstrative employee')}</span></td><td>{record.locationName}</td><td>{record.outletName} ({record.outletId})</td><td><span className={`attendance-status ${record.present ? 'is-present' : 'is-absent'}`}>{record.attendanceStatus !== 'INACTIVE' ? 'Pending' : record.present ? 'Present' : 'Absent'}</span></td><td><span className={`attendance-status ${record.attendanceStatus === 'ACTIVE' ? 'is-present' : 'is-absent'}`}>{record.attendanceStatus === 'MISSED_CHECKOUT' ? 'Missed clock-out' : record.attendanceStatus === 'PENDING_APPROVAL' ? 'Awaiting approval' : record.attendanceStatus === 'ACTIVE' ? 'Active' : 'Inactive'}</span></td><td>{record.checkIn || '—'}</td><td>{record.attendanceStatus === 'MISSED_CHECKOUT' && <Button variant="secondary" writeAction onClick={() => { setReviewError(''); setReview({ record, closingAt: '', reason: '' }); }}>Review clock-out</Button>}{record.attendanceAudit && <div><small>{record.attendanceAudit.by} · {record.attendanceAudit.reason}</small></div>}{record.closingDate && record.closingDate !== record.date ? `${record.closingDate} ` : ''}{record.checkOut || '—'}{record.closingOutletId && record.closingOutletId !== record.outletId && <small> · {record.closingOutletId}</small>}</td><td>{record.workedSeconds == null ? '—' : formatHours(record.workedSeconds)}</td><td>{record.salaryDeductionHours ? `${record.salaryDeductionHours}h` : '—'}</td><td>{record.attendanceMode === 'FIELD_SELFIE' ? 'Field selfie' : record.attendanceMode === 'OFFICE_GEOFENCE' ? 'Demonstrative employee geo-fence' : '—'}</td><td>{record.distance === null || record.distance === undefined ? '—' : `${record.distance} m`}</td><td>{record.photoUrl ? <Button variant="secondary" className="attendance-selfie-button" onClick={() => setSelectedRecord(record)}><Camera size={15} /> Opening selfie</Button> : record.hasSelfie ? <span className="attendance-selfie-unavailable"><ImageOff size={15} /> Link unavailable</span> : <span className="text-muted">No selfie</span>}{record.closingPhotoUrl && <Button variant="secondary" className="attendance-selfie-button" onClick={() => setSelectedRecord({ ...record, photoUrl: record.closingPhotoUrl, checkIn: record.checkOut, latitude: record.closingLatitude, longitude: record.closingLongitude, evidenceLabel: 'Closing' })}>Closing selfie</Button>}</td></tr>) : <tr><td colSpan="13" className="attendance-empty-cell">No attendance records in this period.</td></tr>}</tbody>
               </table>
             </CardContent>
           </Card>
         </>
       )}
 
+      <Modal isOpen={Boolean(review)} onClose={() => !savingReview && setReview(null)} title="Review missed clock-out">
+        {review && <form onSubmit={saveReview}>
+          <p>{review.record.employeeName} opened this shift on {review.record.date} at {review.record.checkIn} IST.</p>
+          <Input label="Actual closing time (IST)" type="datetime-local" required value={review.closingAt} onChange={e => setReview({ ...review, closingAt: e.target.value })} />
+          <Input label="Reason for correction" required maxLength={500} value={review.reason} onChange={e => setReview({ ...review, reason: e.target.value })} />
+          {reviewError && <p role="alert">{reviewError}</p>}
+          <Button type="submit" writeAction disabled={savingReview || !review.closingAt || !review.reason.trim()}>{savingReview ? 'Saving…' : 'Save correction'}</Button>
+        </form>}
+      </Modal>
       {selectedRecord && <div className="attendance-selfie-modal" role="dialog" aria-modal="true" onClick={() => setSelectedRecord(null)}><Card className="attendance-selfie-dialog" onClick={(event) => event.stopPropagation()}><CardHeader title={`${selectedRecord.evidenceLabel || 'Opening'} selfie — ${selectedRecord.employeeName}`} action={<Button variant="secondary" onClick={() => setSelectedRecord(null)}>Close</Button>} /><CardContent><img src={selectedRecord.photoUrl} alt={`Attendance selfie uploaded by ${selectedRecord.employeeName}`} /><div className="attendance-selfie-meta"><span>{selectedRecord.locationName} · {selectedRecord.outletName} ({selectedRecord.outletId})</span><span>GPS: {selectedRecord.latitude || '—'}, {selectedRecord.longitude || '—'}</span><span><Clock3 size={15} /> {selectedRecord.date} {selectedRecord.checkIn || ''}</span><span><MapPin size={15} /> {selectedRecord.distance === null || selectedRecord.distance === undefined ? 'Field attendance' : `${selectedRecord.distance} metres from outlet`}</span></div></CardContent></Card></div>}
     </div>
   );

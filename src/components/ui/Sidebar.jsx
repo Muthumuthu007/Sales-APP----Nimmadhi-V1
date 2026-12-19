@@ -13,6 +13,7 @@ const Sidebar = ({ isOpen, onClose, modal=true, onPointerEnter, onPointerLeave }
   useEffect(()=>{if(role==='MANAGER' || role==='GODOWN')return;let alive=true;api.get('/outlet/workspace').then(data=>{if(alive)setGodownWorkspace(data.locationType==='GODOWN');}).catch(()=>{});return()=>{alive=false;};},[role]);
 
   const managerLinks = [
+    { to: '/my-attendance', icon: <ClipboardCheck size={20}/>, label: 'My Attendance' },
     { to: '/ask-sales', icon: <MessageSquare size={20}/>, label: 'Ask Sales' },
     { to: '/sales-record', icon: <ClipboardCheck size={20}/>, label: 'Sales Record' },
     { to: '/dashboard', icon: <LayoutDashboard size={20} />, label: 'Dashboard' },

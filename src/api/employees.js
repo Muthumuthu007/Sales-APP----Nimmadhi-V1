@@ -100,3 +100,7 @@ export function updateEmployeeWorkType(empId, outletId, workType, previousWorkTy
     outletId, workType, previousWorkType,
   });
 }
+
+export function resolveMissedCheckout(data) {
+  return api.patch('/manager/attendance', data, { ignoreLocationScope: true });
+}

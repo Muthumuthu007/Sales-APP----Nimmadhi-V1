@@ -36,7 +36,7 @@ test('every assignable manager menu destination has its own permission option',a
  const {readFile}=await import('node:fs/promises');
  const sidebar=await readFile(new URL('../components/ui/Sidebar.jsx',import.meta.url),'utf8');
  const menu=sidebar.match(/const managerLinks = \[([\s\S]*?)\n {2}\];/)[1];
- const routes=[...menu.matchAll(/to: '([^']+)'/g)].map(match=>match[1]).filter(route=>!['/admin-management','/ask-sales'].includes(route));
+ const routes=[...menu.matchAll(/to: '([^']+)'/g)].map(match=>match[1]).filter(route=>!['/admin-management','/ask-sales','/my-attendance'].includes(route));
  assert.deepEqual(new Set(adminModules.map(([, ,route])=>route)),new Set(routes));
 });
 
@@ -59,4 +59,12 @@ test('Ask Sales inherits report permissions for restricted admins',()=>{
  assert.ok(canAccessAdminPath({restricted:true,modules:['OUTLET_DASHBOARD']},'/ask-sales'));
  assert.ok(canAccessAdminPath({restricted:true,modules:['DISPATCH']},'/ask-sales'));
  assert.equal(canAccessAdminPath({restricted:true,modules:['ORDERS']},'/ask-sales'),false);
+});
+
+test('My Attendance is available only to sub-admins with a linked employee',()=>{
+ assert.equal(canAccessAdminPath(restricted,'/my-attendance'),false);
+ assert.equal(canAccessAdminPath(null,'/my-attendance'),false);
+ const linked={...restricted,accessMode:'READ_ONLY',attendanceEmployee:{outletId:'C1',empId:'E1'}};
+ assert.equal(canAccessAdminPath(linked,'/my-attendance'),true);
+ assert.equal(canAccessAdminPath(linked,'/attendance'),false);
 });

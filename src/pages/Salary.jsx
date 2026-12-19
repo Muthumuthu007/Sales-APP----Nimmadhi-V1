@@ -103,6 +103,7 @@ const Salary = () => {
       salaryMonth: month,
       monthSundays: calendar.sundays,
       presentDays,
+      payrollPendingDays: incentive.payrollPendingDays || 0,
       salaryDeductionHours,
       earlyClosingDeduction,
       otHours,
@@ -132,6 +133,7 @@ const Salary = () => {
         : `₹${Number(row.perDayRate || 0).toLocaleString()} / day`
     },
     { key: 'presentDays', label: 'Attendance Days', align: 'center' },
+    { key: 'payrollPendingDays', label: 'Pending Attendance', align: 'center', render: row => row.payrollPendingDays || '—' },
     { key: 'absentDays', label: 'Absent Days', align: 'center', render: row => row.salaryModel === 'MONTHLY' ? row.absentDays : '—' },
     { key: 'dailyRate', label: 'Daily Rate', align: 'right', render: row => money(row.dailyRate) },
     { key: 'paidSundays', label: 'Paid Sundays', align: 'center', render: row => row.salaryModel === 'MONTHLY' ? `${row.paidSundays} / ${row.monthSundays}` : '—' },
@@ -184,6 +186,7 @@ const Salary = () => {
     {key:'bankBranch',label:'BRANCH',render:row => row.bankBranch || 'Not recorded'},
     {key:'netSalary',label:'AMT',align:'right',render:row => money(row.netSalary)},
   ];
+  const pendingClockouts = salaryData.reduce((total, row) => total + row.payrollPendingDays, 0);
   const bankSalaryData = salaryData.filter(row => row.salaryPaymentMethod !== 'CASH');
   const missingBankCount = bankSalaryData.filter(row => !row.bankAccountNumber || !row.ifscCode || !row.bankName || !row.bankBranch).length;
   const downloadBankReport = () => {
@@ -232,6 +235,10 @@ const Salary = () => {
             <Button variant="secondary" onClick={downloadReport} disabled={employeesLoading || Boolean(employeesError) || !salaryData.length}>Download Salary Report</Button>
         </div>
       </section>
+
+      {pendingClockouts > 0 && (
+        <p role="status">{pendingClockouts} attendance day(s) are excluded from salary until the shift is closed, the missed clock-out is resolved, or the cross-outlet shift is approved.</p>
+      )}
 
       {employeesError && (
         <div style={{ padding: '0.75rem', backgroundColor: 'var(--color-red)', color: 'white', borderRadius: '4px', fontSize: '0.875rem' }}>
