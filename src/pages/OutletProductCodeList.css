@@ -12,3 +12,13 @@
   .outlet-print-codes-paper tr { break-inside: avoid; }
   .outlet-print-codes-paper .outlet-print-codes-group { break-after: avoid; }
 }
+
+.outlet-print-codes-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+
+.outlet-print-codes-filters > * { min-width: 0; }

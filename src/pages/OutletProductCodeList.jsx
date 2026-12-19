@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Printer } from 'lucide-react';
 import api from '../api/axios';
 import { Button } from '../components/ui/Button';
+import { Input, Select } from '../components/ui/Input';
 import { Card, CardContent, CardHeader } from '../components/ui/Card';
 import './OutletProductCodeList.css';
 
@@ -33,10 +34,37 @@ function CodeSheet({ sheet }) {
   </>;
 }
 
+function matchesBranch(path, branch) {
+  return branch.every((group, index) => path[index] === group);
+}
+
 export default function OutletProductCodeList({ outletId }) {
   const [sheet, setSheet] = useState(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [branch, setBranch] = useState([]);
+  const [search, setSearch] = useState('');
+  const rows = (sheet?.products || []).map(product => ({
+    ...product,
+    path: product.groupPath.split(' → '),
+  }));
+  const levels = [];
+  for (let depth = 0; depth <= branch.length; depth += 1) {
+    const names = [...new Set(rows
+      .filter(product => matchesBranch(product.path, branch.slice(0, depth)))
+      .map(product => product.path[depth])
+      .filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (!names.length) break;
+    levels.push(names);
+  }
+
+  const query = search.trim().toLowerCase();
+  const filteredProducts = rows.filter(product => (
+    matchesBranch(product.path, branch) &&
+    (!query || product.name.toLowerCase().includes(query) || String(product.code || '').startsWith(query))
+  ));
+  const filteredSheet = sheet && { ...sheet, products: filteredProducts };
+  const hasFilters = Boolean(branch.length || query);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,14 +88,31 @@ export default function OutletProductCodeList({ outletId }) {
 
   return <Card>
     <CardHeader title="Outlet Product Codes" action={
-      <Button onClick={() => window.print()} disabled={!sheet?.products.length}><Printer size={16} /> Print Code List</Button>
+      <Button onClick={() => window.print()} disabled={!filteredProducts.length}><Printer size={16} /> Print Code List</Button>
     } />
     <CardContent>
       {error && <p role="alert">{error} <Button variant="secondary" onClick={refresh}>Retry</Button></p>}
       {!error && !sheet && <p role="status">Loading product codes…</p>}
-      {sheet && <CodeSheet sheet={sheet} />}
-      {sheet?.products.length > 0 && createPortal(
-        <section className="outlet-print-codes-paper"><h1>Outlet Product Codes</h1><CodeSheet sheet={sheet} /></section>,
+      {sheet?.products.length > 0 && <div className="outlet-print-codes-filters">
+        {levels.map((names, depth) => (
+          <Select key={depth} label={depth === 0 ? 'Main group' : depth === 1 ? 'Subgroup' : `Subgroup level ${depth}`}
+            value={branch[depth] || ''}
+            onChange={event => {
+              const parent = branch.slice(0, depth);
+              setBranch(event.target.value ? [...parent, event.target.value] : parent);
+            }}
+            options={[{ value: '', label: depth === 0 ? 'All main groups' : 'All subgroups' },
+              ...names.map(name => ({ value: name, label: name }))]} />
+        ))}
+        <Input label="Search products" type="search" placeholder="Search by code or product name"
+          value={search} onChange={event => setSearch(event.target.value)} />
+        {hasFilters && <Button variant="secondary" onClick={() => { setBranch([]); setSearch(''); }}>Clear filters</Button>}
+      </div>}
+      {filteredSheet && (hasFilters && filteredProducts.length === 0
+        ? <p role="status">No products match your filters.</p>
+        : <CodeSheet sheet={filteredSheet} />)}
+      {filteredProducts.length > 0 && createPortal(
+        <section className="outlet-print-codes-paper"><h1>Outlet Product Codes</h1><CodeSheet sheet={filteredSheet} /></section>,
         document.body,
       )}
     </CardContent>
