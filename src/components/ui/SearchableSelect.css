@@ -153,3 +153,15 @@
   .select-option { padding-block: .85rem; font-size: .95rem; }
 }
 .select-option.keyboard-active{background:rgba(255,191,36,.14);outline:2px solid var(--color-primary,#fbbf24);outline-offset:-2px}
+
+.select-search-mode {
+  display: block;
+  margin: .25rem .75rem;
+  padding: .3rem .25rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-main);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

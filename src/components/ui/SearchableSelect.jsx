@@ -5,11 +5,13 @@ import React, { useState, useRef, useEffect, useId, useContext } from 'react';
 import { ChevronDown } from 'lucide-react';
 import './SearchableSelect.css';
 
-export const SearchableSelect = ({ label, options, value, onChange, error, placeholder }) => {
+export const SearchableSelect = ({ label, options, value, onChange, error, placeholder, codeKeypad = false }) => {
   const {catalogue=[]}=useContext(ProductMrpContext);
   options=enrichProductOptions(options,catalogue);
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [searchMode, setSearchMode] = useState('code');
+  const codeMode = codeKeypad && searchMode === 'code';
   const [activeIndex,setActiveIndex]=useState(0);
   const listId = useId();
   const wrapperRef = useRef(null);
@@ -25,7 +27,15 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const entries=productListEntries(searchProductOptions(options.filter(option=>option.value),search));
+  const choices = options.filter(option => option.value);
+  const codeMatches = codeMode && search ? choices.filter(option => option.productCode?.startsWith(search)) : choices;
+  const entries = productListEntries(searchProductOptions(codeMatches, search));
+
+  function changeSearchMode() {
+    setSearchMode(codeMode ? 'name' : 'code');
+    setSearch('');
+    setActiveIndex(0);
+  }
   const navigableOptions=entries.filter(entry=>entry.kind==='product').map(entry=>entry.option);
   const activeOption=navigableOptions[Math.min(activeIndex,Math.max(0,navigableOptions.length-1))];
   const choose=option=>{if(!option)return;onChange(option.value);setIsOpen(false);setSearch('');setActiveIndex(0);document.getElementById(`${listId}-trigger`)?.focus();};
@@ -35,13 +45,16 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
     if(event.key==='ArrowUp')setActiveIndex(index=>Math.max(0,index-1));
     if(event.key==='Enter')choose(activeOption);
     if(event.key==='Escape'){setIsOpen(false);document.getElementById(`${listId}-trigger`)?.focus();}
-    if(event.key==='Tab')setIsOpen(false);
+    if(event.key==='Tab' && !codeKeypad)setIsOpen(false);
   };
   useEffect(()=>{if(isOpen)document.getElementById(`${listId}-option-${activeIndex}`)?.scrollIntoView({block:'nearest'});},[activeIndex,isOpen,listId]);
   const selectedOption = options.find(opt => opt.value === value);
 
   return (
-    <div className="input-group" ref={wrapperRef} data-searchable-select>
+    <div className="input-group" ref={wrapperRef} data-searchable-select
+      onBlur={event => {
+        if (codeKeypad && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+      }}>
       {label && <label htmlFor={`${listId}-trigger`} className="input-label">{label}</label>}
       <div className="searchable-select">
         <button type="button" id={`${listId}-trigger`} aria-haspopup="listbox" aria-expanded={isOpen} aria-controls={listId}
@@ -57,15 +70,22 @@ export const SearchableSelect = ({ label, options, value, onChange, error, place
 
         {isOpen && (
           <div className="select-dropdown">
+            {codeKeypad && <button type="button" className="select-search-mode" onClick={changeSearchMode}>
+              {codeMode ? 'Search by name' : 'Search by code'}
+            </button>}
             <div className="select-search-box">
               <input 
-                type="text" 
-                placeholder="Search by product name or code…"
+                key={String(codeMode)}
+                type="text"
+                inputMode={codeMode ? 'numeric' : undefined}
+                pattern={codeMode ? '[0-9]*' : undefined}
+                autoComplete="off"
+                placeholder={codeMode ? 'Enter product code…' : 'Search by product name or code…'}
                 aria-label={label ? `Search ${label}` : 'Search products'}
                 role="combobox" aria-expanded={isOpen} aria-controls={listId} aria-autocomplete="list" aria-activedescendant={activeOption?`${listId}-option-${navigableOptions.indexOf(activeOption)}`:undefined}
                 onKeyDown={searchKeys}
                 value={search}
-                onChange={(e) => {setSearch(e.target.value);setActiveIndex(0);}}
+                onChange={(e) => {setSearch(codeMode ? e.target.value.replace(/[^0-9]/g, '') : e.target.value);setActiveIndex(0);}}
                 autoFocus
                 onClick={(e) => e.stopPropagation()}
               />

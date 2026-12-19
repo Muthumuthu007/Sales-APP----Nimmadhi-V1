@@ -43,7 +43,7 @@ export default function StallStockIn(){
  {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:'1rem'}}>
  <Select label="Movement" value={direction} onChange={e=>{setDirection(e.target.value);setProduct('');setQuantity('1');setItems([]);setError('');setMessage('');}} options={[{value:'IN',label:'Stock In — outlet to stall'},{value:'RETURN',label:'Return unsold stock — stall to outlet'}]} disabled={busy}/>
- <GroupedProductPicker searchAll placeholder="Search by product code or name…" label="Product" value={product} onChange={setProduct} options={[{value:'',label:'Choose product'},...(source || []).filter(row=>available(row.productId)>0).map(row=>({value:row.productId,productCode:row.productCode || row.product_code,label:`${row.productName || row.productId} · Available: ${available(row.productId)}`}))]} disabled={busy || !data}/>
+ <GroupedProductPicker codeKeypad searchAll placeholder="Search by product code or name…" label="Product" value={product} onChange={setProduct} options={[{value:'',label:'Choose product'},...(source || []).filter(row=>available(row.productId)>0).map(row=>({value:row.productId,productCode:row.productCode || row.product_code,label:`${row.productName || row.productId} · Available: ${available(row.productId)}`}))]} disabled={busy || !data}/>
  <Input label="Quantity" type="number" min="1" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} disabled={busy}/>
  </div>
  <Button variant="secondary" disabled={busy || !product} onClick={add}>Add product to list</Button>
