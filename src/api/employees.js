@@ -104,3 +104,8 @@ export function updateEmployeeWorkType(empId, outletId, workType, previousWorkTy
 export function resolveMissedCheckout(data) {
   return api.patch('/manager/attendance', data, { ignoreLocationScope: true });
 }
+
+export const updateEmployeeStatus = (empId, outletId, employmentStatus, previousEmploymentStatus) =>
+  api.patch(`/manager/employees/${encodeURIComponent(empId)}/status`, {
+    outletId, employmentStatus, previousEmploymentStatus,
+  }, { ignoreLocationScope: true });

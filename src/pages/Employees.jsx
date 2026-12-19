@@ -8,8 +8,14 @@ import './Employees.css';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Input';
-import { fetchManagerEmployees, fetchOutlets, reassignEmployee, updateEmployeeWorkType } from '../api/employees';
+import { fetchManagerEmployees, fetchOutlets, reassignEmployee, updateEmployeeStatus, updateEmployeeWorkType } from '../api/employees';
 import { LoadingState, ErrorState } from '../components/ui/StateContainers';
+
+const employmentStatus = employee => employee?.employmentStatus === 'LEFT_COMPANY' ? 'LEFT_COMPANY' : 'ACTIVE';
+const statusLabel = employee => {
+  if (employmentStatus(employee) === 'LEFT_COMPANY') return 'Left company';
+  return employee.isActive === false ? 'Inactive' : 'Active';
+};
 
 const Employees = () => {
   const [passwordEmployee,setPasswordEmployee]=useState(null);
@@ -30,6 +36,36 @@ const Employees = () => {
   const [workType, setWorkType] = useState('OFFICE');
   const [savingWorkType, setSavingWorkType] = useState(false);
   const [workTypeError, setWorkTypeError] = useState('');
+  const [statusEmployee, setStatusEmployee] = useState(null);
+  const [selectedStatus, setSelectedStatus] = useState('ACTIVE');
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [statusError, setStatusError] = useState('');
+
+  const openStatusEditor = employee => {
+    setStatusEmployee(employee);
+    setSelectedStatus(employmentStatus(employee));
+    setStatusError('');
+  };
+
+  const saveStatus = async event => {
+    event.preventDefault();
+    const previousStatus = employmentStatus(statusEmployee);
+    if (!statusEmployee || savingStatus || selectedStatus === previousStatus) return;
+    setSavingStatus(true);
+    setStatusError('');
+    setSuccess('');
+    try {
+      await updateEmployeeStatus(statusEmployee.empId, statusEmployee.outletId, selectedStatus, previousStatus);
+      setSuccess(`Employment status updated for ${statusEmployee.name}.`);
+      setStatusEmployee(null);
+      await load();
+    } catch (err) {
+      setStatusError(err.response?.data?.error || 'Unable to save employee status.');
+    } finally {
+      setSavingStatus(false);
+    }
+  };
+
 
   const openWorkTypeEditor = (employee) => {
     setWorkTypeEmployee(employee);
@@ -101,14 +137,30 @@ const Employees = () => {
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'end', flexWrap: 'wrap', marginBottom: '1.25rem' }}><div style={{ minWidth: 'min(100%,280px)', maxWidth: '100%' }}><Select label="Location" value={location} onChange={event=>{setLocation(event.target.value);setOutletId('');}} options={locationOptions(outlets)}/><Select label="Outlet" value={outletId} onChange={(event) => setOutletId(event.target.value)} options={outletOptions} /></div><Button onClick={() => load()} disabled={!outletsReady || loading}>{loading ? 'Loading…' : 'Refresh'}</Button></div>
       {!loading && !error && <p>{employees.length} employees · {locationOptions(outlets).find(option=>option.value===location)?.label}</p>}
       {loading ? <LoadingState message="Loading employees…" /> : error ? <ErrorState error={error} onRetry={() => load()} /> : employees.length?<div className="employee-directory-grid">{employees.map(row=><article className="employee-directory-card" key={`${row.outletId}-${row.empId}`}>
-        <header><h3>{row.name || 'Unnamed employee'}</h3><span className={`employee-directory-status ${row.isActive===false?'is-inactive':''}`}>{row.isActive===false?'Inactive':'Active'}</span></header>
+        <header><h3>{row.name || 'Unnamed employee'}</h3><span className={`employee-directory-status ${statusLabel(row) !== 'Active' ? 'is-inactive' : ''}`}>{statusLabel(row)}</span></header>
         <p className="employee-directory-location">{row.locationName} · {row.outletName} ({row.outletId})</p>
         <dl><div><dt>Login username</dt><dd>{row.phone || '—'}</dd></div><div><dt>Role</dt><dd>{row.role || '—'}</dd></div><div><dt>Work type</dt><dd>{row.workType==='FIELD'?'Field work':'Demonstrative employee'}</dd></div><div><dt>Salary model</dt><dd>{row.salary?.salaryModel || row.salaryModel || '—'}</dd></div><div><dt>Created</dt><dd>{row.createdAt?new Date(row.createdAt).toLocaleDateString():'—'}</dd></div></dl>
-        <footer><Button variant="secondary" writeAction onClick={() => openWorkTypeEditor(row)}>Edit work type</Button><Button variant="secondary" onClick={()=>setPasswordEmployee(row)}>Reset password</Button><Button variant="secondary" onClick={()=>setBankEmployee(row)}>Edit bank details</Button><Button variant="secondary" onClick={()=>{setTransferError('');setDestination('');setTransferEmployee(row);}}>Reassign outlet / godown</Button></footer>
+        <footer><Button variant="secondary" writeAction onClick={() => openStatusEditor(row)}>Edit status</Button><Button variant="secondary" writeAction onClick={() => openWorkTypeEditor(row)}>Edit work type</Button><Button variant="secondary" onClick={()=>setPasswordEmployee(row)}>Reset password</Button><Button variant="secondary" onClick={()=>setBankEmployee(row)}>Edit bank details</Button><Button variant="secondary" onClick={()=>{setTransferError('');setDestination('');setTransferEmployee(row);}}>Reassign outlet / godown</Button></footer>
       </article>)}</div>:<p>No employees found for the selected location and outlet.</p>}
     </CardContent></Card>
     {passwordEmployee&&<EmployeePasswordReset employee={passwordEmployee} onClose={()=>setPasswordEmployee(null)} onSaved={message=>{setSuccess(message);setPasswordEmployee(null);}}/>}
     <EmployeeBankEditor employee={bankEmployee} onClose={()=>setBankEmployee(null)} onSaved={message=>{setSuccess(message);setBankEmployee(null);load();}}/>
+    <Modal isOpen={Boolean(statusEmployee)} onClose={() => !savingStatus && setStatusEmployee(null)} title="Edit employment status">
+      <form onSubmit={saveStatus}>
+        <p>Update the employment status for <strong>{statusEmployee?.name}</strong>.</p>
+        <Select label="Employment status" value={selectedStatus} onChange={event => setSelectedStatus(event.target.value)} disabled={savingStatus} options={[
+          { value: 'ACTIVE', label: 'Employed' },
+          { value: 'LEFT_COMPANY', label: 'Left company' },
+        ]} />
+        {statusError && <p role="alert">{statusError}</p>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <Button type="button" variant="secondary" onClick={() => setStatusEmployee(null)} disabled={savingStatus}>Cancel</Button>
+          <Button type="submit" writeAction disabled={savingStatus || selectedStatus === employmentStatus(statusEmployee)}>
+            {savingStatus ? 'Saving…' : 'Save status'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
     <Modal isOpen={Boolean(workTypeEmployee)} onClose={() => !savingWorkType && setWorkTypeEmployee(null)} title="Edit work type">
       <form onSubmit={saveWorkType}>
         <p>Choose the work type for <strong>{workTypeEmployee?.name}</strong>.</p>
