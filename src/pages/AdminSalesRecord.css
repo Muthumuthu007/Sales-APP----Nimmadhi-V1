@@ -12,3 +12,26 @@
  .asr-table td::before{content:attr(data-label);display:block;color:var(--color-primary);font-size:.7rem;margin-bottom:.3rem}
  .asr-table td:nth-child(3),.asr-table td:nth-child(7){grid-column:1/-1}.asr-table .product-hierarchy-heading,.asr-table .product-hierarchy-heading th{display:block;width:100%;border:0}
 }
+
+.asr-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+}
+
+.asr-filters label { min-width: 0; }
+
+.asr-filters input,
+.asr-filters select,
+.asr-filters > .btn {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 3rem;
+}
+
+@media (max-width: 900px) {
+  .asr-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .asr-filters { grid-template-columns: minmax(0, 1fr); }
+}

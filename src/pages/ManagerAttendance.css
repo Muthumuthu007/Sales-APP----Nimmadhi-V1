@@ -219,3 +219,58 @@
   .attendance-metric { padding: 0.8rem; }
   .attendance-filter-hint, .attendance-outlet-label { text-align: left; }
 }
+
+.attendance-table-card { min-width: 0; }
+
+.attendance-records-table {
+  table-layout: fixed;
+  min-width: 0;
+}
+
+.attendance-table th,
+.attendance-table td {
+  padding-inline: .65rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.attendance-work-type,
+.attendance-status,
+.attendance-table td .btn {
+  max-width: 100%;
+  white-space: normal;
+}
+
+@media (max-width: 1199px) {
+  .attendance-table-card .attendance-table-wrap { padding: .75rem; }
+  .attendance-table { display: block; min-width: 0; }
+  .attendance-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .attendance-table tbody { display: grid; gap: .75rem; }
+  .attendance-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+  .attendance-table tbody td { display: block; min-width: 0; }
+  .attendance-table td[data-label]::before {
+    display: block;
+    margin-bottom: .25rem;
+    color: var(--color-primary);
+    content: attr(data-label);
+    font-size: .72rem;
+    font-weight: 700;
+  }
+  .attendance-table td:last-child,
+  .attendance-table .attendance-empty-cell { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  .attendance-table tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
