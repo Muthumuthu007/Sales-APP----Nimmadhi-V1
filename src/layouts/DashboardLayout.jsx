@@ -61,7 +61,7 @@ const DashboardLayout = () => {
         <TopBar menuOpen={sidebarOpen} onMenuClick={toggleMenu} onMenuPointerEnter={openOnHover} onMenuPointerLeave={leaveHover} />
         <main className="layout-content" ref={contentRef}>
           {viewOnly && <p role="status" style={{padding:'0.75rem 1rem',border:'1px solid var(--color-primary)',borderRadius:'0.75rem'}}>View-only access — you can view your selected modules and reports. Changes, approvals and dispatches are disabled.</p>}
-          {pathname==='/admin-management' ? <Outlet /> : <LocationProvider><Outlet /></LocationProvider>}
+          {['/admin-management', '/my-attendance'].includes(pathname.replace(/\/$/, '')) ? <Outlet /> : <LocationProvider><Outlet /></LocationProvider>}
         </main>
       </div>
     </div>
