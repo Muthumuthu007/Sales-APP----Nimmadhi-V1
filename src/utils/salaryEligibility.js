@@ -51,3 +51,49 @@ export function earlyClosingPayDeduction(baseRate, isMonthly, hours) {
 export function netSalaryPay({ base = 0, travelPay = 0, ot = 0, allowances = 0, salesIncentive = 0, deductions = 0, esiPfDeduction = 0, advanceRecovery = 0, earlyClosingDeduction = 0 }) {
   return Math.round((Number(base) + Number(travelPay) + Number(ot) + Number(allowances) + Number(salesIncentive) - Number(deductions) - Number(esiPfDeduction) - Number(advanceRecovery) - Number(earlyClosingDeduction)) * 100) / 100;
 }
+
+export function buildEmployeeSalarySummary(emp, month, calendar = salaryCalendar(month)) {
+    // The backend returns remuneration under `salary`; keep compatibility
+    // with earlier flat records as well.
+    const salary = emp.salary || emp;
+    const isMonthly = salary.salaryModel === 'MONTHLY';
+    const baseRate = isMonthly ? (salary.basicSalary || 0) : (salary.perDayRate || 0);
+    const incentive = emp.incentive || {};
+    const presentDays = incentive.payrollPresentDays ?? incentive.presentDays ?? 0;
+    const salaryDeductionHours = incentive.salaryDeductionHours || 0;
+    const otHours = 0;
+    const calculation = isMonthly ? attendanceSalary(baseRate, 26, presentDays, calendar.sundays) : { dailyRate: baseRate, attendancePay: baseRate * presentDays, sundayPay: 0, paidSundays: 0, absentDays: 0, baseSalary: baseRate * presentDays };
+    const base = calculation.baseSalary;
+    const earlyClosingDeduction = earlyClosingPayDeduction(baseRate, isMonthly, salaryDeductionHours);
+    const travelPay = travelAllowancePay(salary.monthlyTravelAllowance || 0, presentDays);
+    const ot = otHours * (salary.overtimeRate || 0);
+    const allowances = salary.allowancesDefault !== undefined && salary.allowancesDefault !== null ? salary.allowancesDefault : 0;
+    const deductions = salary.deductionsDefault !== undefined && salary.deductionsDefault !== null ? salary.deductionsDefault : 0;
+    const salesIncentive = incentive.salesIncentive || 0;
+    const esiPfDeduction = Number(salary.monthlyEsiPfAmount || 0);
+    const advanceRecovery = Number(emp.advances?.advanceRecovery || 0);
+    const netSalary = netSalaryPay({ base, travelPay, ot, allowances, salesIncentive, deductions, esiPfDeduction, advanceRecovery, earlyClosingDeduction });
+
+    return {
+      ...emp,
+      ...salary,
+      ...calculation,
+      ...emp.advances,
+      advanceRecovery,
+      salaryMonth: month,
+      monthSundays: calendar.sundays,
+      presentDays,
+      payrollPendingDays: incentive.payrollPendingDays || 0,
+      salaryDeductionHours,
+      earlyClosingDeduction,
+      otHours,
+      baseSalary: base,
+      otPay: ot,
+      travelPay,
+      allowances,
+      deductions,
+      esiPfDeduction,
+      salesIncentive,
+      netSalary
+    };
+}

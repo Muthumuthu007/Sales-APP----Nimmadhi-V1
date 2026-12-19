@@ -7,12 +7,13 @@ import { AuthContext } from '../../context/AuthContext';
 import './Sidebar.css';
 
 const Sidebar = ({ isOpen, onClose, modal=true, onPointerEnter, onPointerLeave }) => {
-  const { role, adminAccess, outletId } = useContext(AuthContext);
+  const { role, adminAccess, outletId, empId } = useContext(AuthContext);
   const location=useLocation();
   const [godownWorkspace,setGodownWorkspace]=useState(false);
   useEffect(()=>{if(role==='MANAGER' || role==='GODOWN')return;let alive=true;api.get('/outlet/workspace').then(data=>{if(alive)setGodownWorkspace(data.locationType==='GODOWN');}).catch(()=>{});return()=>{alive=false;};},[role]);
 
   const managerLinks = [
+    { to: '/my-profile', icon: <UsersRound size={20}/>, label: 'My Profile' },
     { to: '/my-attendance', icon: <ClipboardCheck size={20}/>, label: 'My Attendance' },
     { to: '/ask-sales', icon: <MessageSquare size={20}/>, label: 'Nimmadhi AI' },
     { to: '/sales-record', icon: <ClipboardCheck size={20}/>, label: 'Sales Record' },
@@ -42,7 +43,12 @@ const Sidebar = ({ isOpen, onClose, modal=true, onPointerEnter, onPointerLeave }
   const employeeLinks=role==='GODOWN'?[{to:'/godown',icon:<Store size={20}/>,label:'Godown Operations'}]:visibleModules.map(([module,label,icon])=>({to:`/employee?module=${module}`,module,label,icon}));
 
 
-  const links = role === 'MANAGER' ? managerLinks.filter(link=>canAccessAdminPath(adminAccess,link.to)) : employeeLinks;
+  const links = role === 'MANAGER' ? managerLinks.filter(link=>canAccessAdminPath(adminAccess,link.to)) : [
+    ...(empId && ['EMPLOYEE', 'CASHIER', 'SUPERVISOR', 'GODOWN'].includes(role)
+      ? [{ to: '/my-profile', icon: <UsersRound size={20}/>, label: 'My Profile' }]
+      : []),
+    ...employeeLinks,
+  ];
 
   return (
     <aside id="main-navigation" role={isOpen && modal ? 'dialog' : undefined} aria-modal={isOpen && modal ? true : undefined} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} aria-label="Main navigation" className={`sidebar${isOpen ? ' sidebar--open' : ''}${isOpen && !modal ? ' sidebar--hover' : ''}`}>

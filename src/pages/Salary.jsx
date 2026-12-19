@@ -3,7 +3,7 @@ import {locationOptions} from '../utils/locationScope';
 import {employeeOutlets,employeeAtOutlet,mapEmployeeLocations,combineEmployeeIncentives,locationId} from '../utils/employeeLocations';
 import { bankSalaryReportXml } from '../utils/bankSalaryReport';
 import { salaryReportCsv } from '../utils/salaryReport';
-import { attendanceSalary, salaryCalendar, travelAllowancePay, netSalaryPay, earlyClosingPayDeduction } from '../utils/salaryEligibility';
+import { buildEmployeeSalarySummary, salaryCalendar } from '../utils/salaryEligibility';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader } from '../components/ui/Card';
 import { Table } from '../components/ui/Table';
@@ -72,51 +72,7 @@ const Salary = () => {
 
   const calendar = month ? salaryCalendar(month) : { sundays: 0 };
   const money = amount => `₹${Number(amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const salaryData = employeesList.map(emp => {
-    // The backend returns remuneration under `salary`; keep compatibility
-    // with earlier flat records as well.
-    const salary = emp.salary || emp;
-    const isMonthly = salary.salaryModel === 'MONTHLY';
-    const baseRate = isMonthly ? (salary.basicSalary || 0) : (salary.perDayRate || 0);
-    const incentive = emp.incentive || {};
-    const presentDays = incentive.payrollPresentDays ?? incentive.presentDays ?? 0;
-    const salaryDeductionHours = incentive.salaryDeductionHours || 0;
-    const otHours = 0;
-    const calculation = isMonthly ? attendanceSalary(baseRate, 26, presentDays, calendar.sundays) : { dailyRate: baseRate, attendancePay: baseRate * presentDays, sundayPay: 0, paidSundays: 0, absentDays: 0, baseSalary: baseRate * presentDays };
-    const base = calculation.baseSalary;
-    const earlyClosingDeduction = earlyClosingPayDeduction(baseRate, isMonthly, salaryDeductionHours);
-    const travelPay = travelAllowancePay(salary.monthlyTravelAllowance || 0, presentDays);
-    const ot = otHours * (salary.overtimeRate || 0);
-    const allowances = salary.allowancesDefault !== undefined && salary.allowancesDefault !== null ? salary.allowancesDefault : 0;
-    const deductions = salary.deductionsDefault !== undefined && salary.deductionsDefault !== null ? salary.deductionsDefault : 0;
-    const salesIncentive = incentive.salesIncentive || 0;
-    const esiPfDeduction = Number(salary.monthlyEsiPfAmount || 0);
-    const advanceRecovery = Number(emp.advances?.advanceRecovery || 0);
-    const netSalary = netSalaryPay({ base, travelPay, ot, allowances, salesIncentive, deductions, esiPfDeduction, advanceRecovery, earlyClosingDeduction });
-
-    return {
-      ...emp,
-      ...salary,
-      ...calculation,
-      ...emp.advances,
-      advanceRecovery,
-      salaryMonth: month,
-      monthSundays: calendar.sundays,
-      presentDays,
-      payrollPendingDays: incentive.payrollPendingDays || 0,
-      salaryDeductionHours,
-      earlyClosingDeduction,
-      otHours,
-      baseSalary: base,
-      otPay: ot,
-      travelPay,
-      allowances,
-      deductions,
-      esiPfDeduction,
-      salesIncentive,
-      netSalary
-    };
-  });
+  const salaryData = employeesList.map(emp => buildEmployeeSalarySummary(emp, month, calendar));
 
   const columns = [
     { key: 'name', label: 'Employee', render: (row) => row.name || row.employeeName || row.empName || 'Unnamed' },

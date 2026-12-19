@@ -6,6 +6,7 @@ export const adminModules = [
 ];
 export function canAccessModule(access,module) {return !access?.restricted || access.modules?.includes(module);}
 export function canAccessAdminPath(access,path) {
+ if(path.replace(/\/$/, '') === '/my-profile')return Boolean(access?.restricted);
  if(path === '/my-attendance')return true;
  if(path.toLowerCase().replace(/\/$/,'')==='/ask-sales')return !access?.restricted;
  const match=adminModules.find(([, ,route])=>path.toLowerCase()===route || path.toLowerCase().startsWith(route+'/'));

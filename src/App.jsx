@@ -1,3 +1,4 @@
+import EmployeeProfile from './pages/EmployeeProfile';
 import AdminAttendance from './pages/AdminAttendance';
 import AskSales from './pages/AskSales';
 import VehicleLoads from './components/VehicleLoads';
@@ -150,6 +151,11 @@ function App() {
             } />
 
             {/* EMPLOYEE ROUTES */}
+            <Route path="my-profile" element={
+              <ProtectedRoute allowedRoles={['EMPLOYEE', 'CASHIER', 'SUPERVISOR', 'GODOWN', 'MANAGER']}>
+                <EmployeeProfile />
+              </ProtectedRoute>
+            } />
             <Route path="employee" element={
               <ProtectedRoute allowedRoles={['OUTLET', 'EMPLOYEE', 'CASHIER', 'SUPERVISOR','STALL']}>
                 <OutletView />

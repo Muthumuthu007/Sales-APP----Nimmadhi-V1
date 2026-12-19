@@ -1,0 +1,12 @@
+.employee-profile { display: grid; gap: 1rem; min-width: 0; }
+.employee-profile-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.employee-profile-heading h1 { margin: 0; }
+.employee-profile-heading .input-group { margin: 0; }
+.employee-profile-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.employee-profile-summary { display: grid; gap: .75rem; margin: 0; }
+.employee-profile-summary > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .75rem; padding-bottom: .6rem; border-bottom: 1px solid var(--color-border); }
+.employee-profile-summary dt { color: var(--color-text-muted); }
+.employee-profile-summary dd { margin: 0; font-weight: 650; text-align: right; overflow-wrap: anywhere; }
+@media (max-width: 700px) { .employee-profile-panels { grid-template-columns: minmax(0, 1fr); } }
+
+.employee-profile-editor-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .75rem; }
