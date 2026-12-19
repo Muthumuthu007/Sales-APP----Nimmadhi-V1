@@ -9,9 +9,7 @@ import './EmployeeAttendance.css';
 
 const indiaDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const EmployeeAttendance = () => {
-  const { empName, outletId: sessionOutletId, outletName, username, adminAccess } = useContext(AuthContext);
-  const linkedOutletId = adminAccess?.attendanceEmployee?.outletId;
-  const outletId = linkedOutletId || sessionOutletId;
+  const { empName, outletId, outletName, username } = useContext(AuthContext);
   const [record, setRecord] = useState(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -88,7 +86,7 @@ const EmployeeAttendance = () => {
       <Button variant="secondary" onClick={refresh} disabled={busy || camera}><RefreshCw size={16} />Refresh</Button>
     </header>
     <Card className="employee-attendance-card"><CardContent>
-      <div className="employee-attendance-identity"><div className="employee-attendance-avatar">{(empName || 'E').slice(0, 1).toUpperCase()}</div><div><h3>{empName || 'Employee'}</h3><p><MapPin size={14} />{linkedOutletId || outletName || outletId}</p></div><span className={`employee-attendance-status ${active ? 'is-active' : ''}`}><i />{active ? 'Active' : 'Inactive'}</span></div>
+      <div className="employee-attendance-identity"><div className="employee-attendance-avatar">{(empName || 'E').slice(0, 1).toUpperCase()}</div><div><h3>{empName || 'Employee'}</h3><p><MapPin size={14} />{outletName || outletId}</p></div><span className={`employee-attendance-status ${active ? 'is-active' : ''}`}><i />{active ? 'Active' : 'Inactive'}</span></div>
       <div className="employee-attendance-date">{new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</div>
       {error && <div className="employee-attendance-error" role="alert" lang={/[\u0B80-\u0BFF]/u.test(error) ? 'ta' : undefined}>{error}</div>}
       <div className="employee-attendance-metrics">

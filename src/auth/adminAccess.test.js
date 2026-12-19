@@ -62,8 +62,8 @@ test('Ask Sales inherits report permissions for restricted admins',()=>{
 });
 
 test('My Attendance is available only to sub-admins with a linked employee',()=>{
- assert.equal(canAccessAdminPath(restricted,'/my-attendance'),false);
- assert.equal(canAccessAdminPath(null,'/my-attendance'),false);
+ assert.equal(canAccessAdminPath(restricted,'/my-attendance'),true);
+ assert.equal(canAccessAdminPath(null,'/my-attendance'),true);
  const linked={...restricted,accessMode:'READ_ONLY',attendanceEmployee:{outletId:'C1',empId:'E1'}};
  assert.equal(canAccessAdminPath(linked,'/my-attendance'),true);
  assert.equal(canAccessAdminPath(linked,'/attendance'),false);

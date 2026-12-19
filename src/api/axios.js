@@ -18,8 +18,7 @@ api.interceptors.request.use(
       return config;
     }
     const access = savedAdminAccess(sessionStorage);
-    const ownAttendance = access?.attendanceEmployee?.empId &&
-      config.method === 'post' && config.url === '/outlet/attendance/selfie';
+    const ownAttendance = config.method === 'post' && config.url === '/manager/my-attendance';
     if(!ownAttendance && isReadOnlyAdmin(access) && !isAdminReadRequest(config.method,config.url)) {
       const message='This admin account is view only. You cannot create, edit, approve, dispatch or delete records.';
       return Promise.reject(Object.assign(new Error(message),{response:{status:403,data:{error:message,detail:message}},config}));

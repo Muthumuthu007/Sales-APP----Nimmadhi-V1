@@ -1,4 +1,4 @@
-import EmployeeAttendance from './pages/EmployeeAttendance';
+import AdminAttendance from './pages/AdminAttendance';
 import AskSales from './pages/AskSales';
 import VehicleLoads from './components/VehicleLoads';
 import AdminSalesRecord from './pages/AdminSalesRecord';
@@ -66,7 +66,7 @@ function App() {
             <Route index element={<RootRedirect />} />
             
             {/* MANAGER ROUTES */}
-            <Route path="my-attendance" element={<ProtectedRoute allowedRoles={['MANAGER']}><EmployeeAttendance /></ProtectedRoute>} />
+            <Route path="my-attendance" element={<ProtectedRoute allowedRoles={['MANAGER']}><AdminAttendance /></ProtectedRoute>} />
             <Route path="ask-sales" element={<ProtectedRoute allowedRoles={['MANAGER']}><AskSales /></ProtectedRoute>} />
             <Route path="sales-record" element={<ProtectedRoute allowedRoles={['MANAGER']}><AdminSalesRecord/></ProtectedRoute>}/>
             <Route path="pending-payments" element={<ProtectedRoute allowedRoles={['MANAGER']}><FactoryPendingPayments /></ProtectedRoute>} />
