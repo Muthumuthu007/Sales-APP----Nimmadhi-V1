@@ -1,0 +1,14 @@
+.outlet-print-codes-table { width: 100%; border-collapse: collapse; text-align: left; }
+.outlet-print-codes-table th,
+.outlet-print-codes-table td { padding: .45rem .65rem; border-bottom: 1px solid currentColor; }
+.outlet-print-codes-table td:first-child { width: 6rem; font-variant-numeric: tabular-nums; }
+.outlet-print-codes-paper { display: none; }
+
+@media print {
+  body:has(> .outlet-print-codes-paper) { margin: 0; background: white; color: black; overflow: visible; }
+  body:has(> .outlet-print-codes-paper) > :not(.outlet-print-codes-paper) { display: none !important; }
+  .outlet-print-codes-paper { display: block; color: black; background: white; font: 10pt Arial, sans-serif; }
+  .outlet-print-codes-paper thead { display: table-header-group; }
+  .outlet-print-codes-paper tr { break-inside: avoid; }
+  .outlet-print-codes-paper .outlet-print-codes-group { break-after: avoid; }
+}

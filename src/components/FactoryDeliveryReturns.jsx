@@ -1,6 +1,7 @@
 import ProductCode from './ProductCode';
 import ProductListBlocks from './ProductListBlocks';
-import React, {useState} from 'react';
+import React, {useContext, useState} from 'react';
+import {ProductMrpContext} from '../context/ProductMrpContext';
 import {recordFactoryDelivery} from '../api/manager';
 import {Button} from './ui/Button';
 import {Modal} from './ui/Modal';
@@ -11,6 +12,7 @@ const totals=order=>order.delivery?.totals || {};
 const count=(o,k)=>Number(totals(o)[k] || 0);
 const locationLabel=c=>`${c.locationName} (${c.locationId})`;
 export default function FactoryDeliveryReturns({orders,outlets,onRefresh,recordAction=recordFactoryDelivery,receivingLocationId=null}) {
+ const {productCodes}=useContext(ProductMrpContext);
  const [filter,setFilter]=useState('ALL'),[search,setSearch]=useState('');
  const [selected,setSelected]=useState(null),[action,setAction]=useState(''),[quantities,setQuantities]=useState({});
  const [location,setLocation]=useState(''),[reason,setReason]=useState('Customer unavailable'),[notes,setNotes]=useState(''),[date,setDate]=useState(''),[confirmed,setConfirmed]=useState(false);
@@ -38,13 +40,22 @@ export default function FactoryDeliveryReturns({orders,outlets,onRefresh,recordA
  const update=(id,key,value)=>setQuantities(q=>({...q,[id]:{...q[id],[key]:value}}));
  const dispatched=orders.filter(o=>(o.delivery?.products || []).some(p=>Number(p.trackedDispatchQty)>0));
  const returns=orders.filter(o=>['expected','ready','held'].some(k=>count(o,k)>0));
- const visible=orders.filter(o=>(filter==='ALL'?dispatched.includes(o):filter==='RETURNS'?returns.includes(o):localCount(o,filter)>0)&&`${o.displayId} ${o.customerName} ${o.customerPhone || ''}`.toLowerCase().includes(search.toLowerCase()));
+ const query=search.trim().toLowerCase();
+ const visible=orders.filter(order=>{
+  const inStage=filter==='ALL'?dispatched.includes(order):filter==='RETURNS'?returns.includes(order):localCount(order,filter)>0;
+  if(!inStage) return false;
+  const customerMatch=`${order.displayId} ${order.customerName} ${order.customerPhone || ''}`.toLowerCase().includes(query);
+  return customerMatch || (order.delivery?.products || []).some(product=>{
+   const code=productCodes?.get(String(product.productId)) || product.productCode || product.product_code || '';
+   return String(code).startsWith(query) || (product.productName || '').toLowerCase().includes(query);
+  });
+ });
  return <section className="factory-delivery">
  <div><h2>Delivery & returns</h2><p className="fd-muted">Dispatch counts as delivery. Record a return only when dispatched items come back.</p></div>
  <div className="fd-stats">{[['delivered','Dispatched / delivered'],['expected','Return expected'],['ready','Reserved for redelivery'],['held','Held for inspection']].map(([key,label])=><div key={key}><span>{label}</span><strong>{orders.reduce((n,o)=>n+localCount(o,key),0)}</strong><small>items</small></div>)}</div>
  <div className="fd-info">No delivery confirmation is needed. Mark a return only for the affected quantities, then confirm physical receipt. Returned items stay reserved for their original customer.</div>
  {receivingLocationId&&<p className="fd-info">You can receive and redispatch items at your outlet only. Factory Management handles returns at other locations.</p>}
- <div className="fd-tools"><label className="fd-search">Search orders or customers<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Order number, name, or phone"/></label><label>Stage<select value={filter} onChange={e=>setFilter(e.target.value)}>{[['ALL','All dispatched orders'],['RETURNS','Returns in progress'],['expected','Return expected'],['ready','Reserved for redelivery'],['held','Held for inspection']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
+ <div className="fd-tools"><label className="fd-search">Search orders, customers or products<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Order, customer, product code or name"/></label><label>Stage<select value={filter} onChange={e=>setFilter(e.target.value)}>{[['ALL','All dispatched orders'],['RETURNS','Returns in progress'],['expected','Return expected'],['ready','Reserved for redelivery'],['held','Held for inspection']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
  {notice&&<p className="fd-info" role="status">{notice}</p>}
  {!visible.length&&<p className="fd-empty">No orders in this stage.</p>}
  {(visible).map(o=><article className="fd-order" key={o.orderId}><div className="fd-order-head"><div><strong>{o.displayId || o.orderId}</strong><span className="fd-muted"> · {o.customerName || 'Customer not recorded'}</span><p className="fd-muted">{o.outletId} · {o.customerPhone} · {o.customerAddress}</p></div><Button variant="secondary" onClick={()=>open(o,'HISTORY')}>View history</Button></div>
