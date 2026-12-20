@@ -27,8 +27,6 @@ export async function shareReceiptPdf(file,{shareApi=globalThis.navigator,downlo
  download(file);return 'downloaded';
 }
 export async function createReceiptPdf(element,receipt) {
- const [{default:html2canvas},{jsPDF}]=await Promise.all([import('html2canvas'),import('jspdf')]);
- await document.fonts?.ready;
  const host=document.createElement('div');host.setAttribute('aria-hidden','true');
  host.style.cssText='position:absolute;left:-12000px;top:0;width:794px;pointer-events:none;';
  const clone=element.cloneNode(true);clone.querySelectorAll('.paper-bill-actions,[data-pdf-ignore]').forEach(node=>node.remove());
@@ -40,6 +38,8 @@ export async function createReceiptPdf(element,receipt) {
  clone.querySelector('.paper-bill-contact>span:first-child')?.style.setProperty('max-width','38%');
  host.appendChild(clone);document.body.appendChild(host);
  try {
+ const [{default:html2canvas},{jsPDF}]=await Promise.all([import('html2canvas'),import('jspdf')]);
+ await document.fonts?.ready;
   await Promise.all([...clone.querySelectorAll('img')].map(img=>img.decode()));
   const origin=clone.getBoundingClientRect().top;
   const boundaries=[...clone.querySelectorAll('header,section,tbody tr,footer')].map(node=>Math.ceil(node.getBoundingClientRect().bottom-origin));

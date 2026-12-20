@@ -3,18 +3,53 @@ import ProductListBlocks from './ProductListBlocks';
 import voucherLogo from '../assets/nimmadhi-voucher-logo.png';
 import PaymentBreakdown from './PaymentBreakdown';
 import {saleProductName} from '../utils/saleProductName';
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useLayoutEffect,useRef,useState} from 'react';
 import {createReceiptPdf,shareReceiptPdf,downloadReceiptPdf} from '../utils/receiptPdf';
 import {Button} from './ui/Button';
+import api from '../api/axios';
 import './SalesBill.css';
 const money=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(value || 0));
 const date=value=>value?new Date(value.includes('T')?value:`${value}T12:00:00`).toLocaleDateString('en-IN'):'—';
 export default function SalesBill({receipt,offerSummary}) {
  const billRef=useRef(null);
+ const attemptedWhatsApp=useRef(null);
+ const [whatsappStatus,setWhatsAppStatus]=useState('');
  const [pdf,setPdf]=useState(null),[pdfError,setPdfError]=useState(''),[pdfStatus,setPdfStatus]=useState(''),[sending,setSending]=useState(false),[retry,setRetry]=useState(0);
- useEffect(()=>{
-  let active=true;setPdf(null);setPdfError('');setPdfStatus('');
-  createReceiptPdf(billRef.current,receipt).then(file=>{if(active)setPdf(file);}).catch(()=>{if(active)setPdfError('Unable to prepare the PDF. Please retry, or use Print receipt.');});
+ useLayoutEffect(()=>{
+  let active=true;
+  setPdf(null);
+  setPdfError('');
+  setPdfStatus('');
+  setWhatsAppStatus('');
+
+  async function prepareReceipt() {
+   let file;
+   try {
+    file=await createReceiptPdf(billRef.current,receipt);
+    if(active)setPdf(file);
+   } catch {
+    if(active)setPdfError('Unable to prepare the PDF. Please retry, or use Print receipt.');
+    return;
+   }
+   const requestId=receipt.whatsappRequestId;
+   if(!requestId || attemptedWhatsApp.current===requestId)return;
+   attemptedWhatsApp.current=requestId;
+
+   const data=new FormData();
+   data.append('invoice',file);
+   const outlet=encodeURIComponent(receipt.outletId);
+   try {
+    const result=await api.post(
+     `/outlet/sales/${outlet}/${encodeURIComponent(requestId)}/whatsapp`,
+     data,
+     {timeout:35000,headers:{'Content-Type':'multipart/form-data'}},
+    );
+    if(active)setWhatsAppStatus(result.status);
+   } catch {
+    if(active)setWhatsAppStatus('unknown');
+   }
+  }
+  prepareReceipt();
   return ()=>{active=false;};
  },[receipt,retry]);
  const sendPdf=async()=>{
@@ -36,6 +71,9 @@ export default function SalesBill({receipt,offerSummary}) {
    {!pdf && !pdfError && <p role="status">Preparing receipt PDF… You can print now.</p>}
    {pdfError && <><p role="alert">{pdfError}</p><Button variant="secondary" onClick={()=>setRetry(value=>value+1)}>Retry PDF</Button></>}
    {pdfStatus && <p role="status">{pdfStatus}</p>}
+   {whatsappStatus==='accepted' && <p role="status">Invoice sent to WhatsApp for delivery.</p>}
+   {['failed','invalid_phone','invalid_pdf','unknown','processing'].includes(whatsappStatus) &&
+    <p role="status">Automatic WhatsApp delivery could not be confirmed. The sale is saved.</p>}
   </div>
   <article ref={billRef} className="paper-sales-bill">
   {receipt.recordStatus==='DELETED'&&<section style={{border:'2px solid #991b1b',padding:'12px',color:'#991b1b'}}><strong>DELETED SALE — EXCLUDED FROM REPORT TOTALS</strong><p>{receipt.deletionReason}</p><p>{receipt.deletedBy} · {receipt.deletedAt}</p><small>Archived original bill. Displayed amounts are historical; no refund is issued by deleting this record.</small></section>}

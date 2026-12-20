@@ -438,7 +438,7 @@ const OutletView = () => {
       pendingSaleRef.current=payload;setPendingSale(payload);
       const result=await recordSales(payload);
       pendingSaleRef.current=null;setPendingSale(null);setDraftRecovered(false);setActiveServerDraft(null);
-      if (ownedShowroomSales) setReceipt({ ...result, items: submittedItems.map((item, index) => ({ ...item, ...(result.soldItems?.[index] || {}) })) });
+      if (ownedShowroomSales) setReceipt({ ...result, whatsappRequestId: payload.requestId, items: submittedItems.map((item, index) => ({ ...item, ...(result.soldItems?.[index] || {}) })) });
       setSalesSuccess(ownedShowroomSales ? 'Sales invoice created successfully.' : 'Products recorded successfully and outlet stock updated.');
       setSalesItems([]);
       setSalesEntryStep(0);
