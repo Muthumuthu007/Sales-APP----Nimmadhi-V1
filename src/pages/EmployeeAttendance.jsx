@@ -32,7 +32,12 @@ const EmployeeAttendance = () => {
   const requiresLocation = record?.requiresLocation !== false;
   const active = record?.attendanceStatus === 'ACTIVE';
   const elapsedSeconds = active && record?.openingAt ? Math.max(0, Math.floor((clockNow + serverClockOffset - Date.parse(record.openingAt)) / 1000)) : null;
-  const deductionHours = elapsedSeconds == null ? 0 : Math.ceil(Math.max(0, (record?.fullAttendanceSeconds ?? 36000) - elapsedSeconds) / 3600);
+  const targetSeconds = record?.fullAttendanceSeconds ?? 36000;
+  const remainingSeconds = elapsedSeconds == null ? 0 : Math.max(0, targetSeconds - elapsedSeconds);
+  const deductionHours = Math.ceil(remainingSeconds / 3600);
+  const remainingMinutes = Math.ceil(remainingSeconds / 60);
+  const remainingHours = Math.floor(remainingMinutes / 60);
+  const minutesAfterHours = remainingMinutes % 60;
   const shortShift = deductionHours > 0;
   const confirmed = shortShiftConfirmed >= deductionHours;
   const closed = Boolean(record?.closingAt && record?.date === indiaDate());
@@ -100,7 +105,12 @@ const EmployeeAttendance = () => {
       {record?.hasMissedCheckout && <p role="status">A previous shift has a missed clock-out. Ask your manager to review it.</p>}
       {active && record.openingOutletId && record.openingOutletId !== outletId && <p role="status">This shift was opened at {record.openingOutletId}. Closing here continues the same shift from its original opening time.</p>}
       {closed && record.salaryDeductionHours > 0 && <p lang="ta">{record.salaryDeductionHours} மணி நேரத்திற்கான சம்பளம் பிடித்தம் செய்யப்படும்.</p>}
-      {shortShift && <div className="employee-attendance-warning" role="alert" lang="ta">இப்போது வருகைப் பதிவை முடித்தால், {deductionHours} மணி நேரத்திற்கான சம்பளம் பிடித்தம் செய்யப்படும்.{camera && <label><input type="checkbox" checked={confirmed} onChange={event => setShortShiftConfirmed(event.target.checked ? deductionHours : 0)} />இதைப் புரிந்துகொண்டேன். வருகைப் பதிவை இப்போது முடிக்க விரும்புகிறேன்.</label>}</div>}
+      {shortShift && <div className="employee-attendance-warning" role="alert" lang="ta">
+        <div>முழு வருகைக்குத் தேவையான நேரம் <strong>{targetSeconds / 3600} மணி நேரம்</strong></div>
+        <div>மீதமுள்ள நேரம் <strong>{remainingHours > 0 && `${remainingHours} மணி நேரம் `}{(minutesAfterHours > 0 || remainingHours === 0) && `${minutesAfterHours} நிமிடம்`}</strong></div>
+        <div>இப்போது வருகைப் பதிவை முடித்தால், {deductionHours} மணி நேரத்திற்கான சம்பளம் பிடித்தம் செய்யப்படும்.</div>
+        {camera && <label><input type="checkbox" checked={confirmed} onChange={event => setShortShiftConfirmed(event.target.checked ? deductionHours : 0)} />இதைப் புரிந்துகொண்டேன். வருகைப் பதிவை இப்போது முடிக்க விரும்புகிறேன்.</label>}
+      </div>}
       {camera ? <div className="employee-attendance-capture"><div className="employee-attendance-camera-title"><Camera size={18} /><h3>{active ? 'Closing selfie' : 'Opening selfie'}</h3></div><p>Keep your face centred and clearly visible.</p><video ref={videoRef} autoPlay playsInline muted /><div className="employee-attendance-capture-actions"><Button onClick={submit} disabled={busy || !confirmed}><Camera size={17} />{busy ? 'Saving attendance…' : `Capture & save ${active ? 'closing' : 'opening'}`}</Button><Button variant="secondary" onClick={stop} disabled={busy}>Cancel</Button></div></div> : <div className="employee-attendance-next"><div><h3>{closed ? (record.crossOutletApproval === 'PENDING' ? 'Awaiting admin approval' : 'Your attendance is complete') : active ? 'You’re checked in' : 'Start your working day'}</h3><p>{closed ? 'Both attendance records have been saved.' : active ? 'Record your closing attendance before you leave.' : 'Your opening time is saved when you capture your selfie.'}</p></div><Button onClick={start} disabled={busy || !record || closed}>{closed ? <CheckCircle2 size={18} /> : <Camera size={18} />}{busy ? 'Please wait…' : closed ? 'Completed today' : active ? 'Close attendance' : 'Open attendance'}</Button></div>}
       <div className="employee-attendance-requirements"><span><Camera size={15} />Fresh selfie</span>{requiresLocation && <span><MapPin size={15} />Live location</span>}<span><ShieldCheck size={15} />Required at opening and closing</span></div>
       {(record?.photoUrl || record?.closingPhotoUrl) && <div className="employee-attendance-evidence"><h3>Today’s selfie records</h3><div>{[['Opening', record.photoUrl, record.checkIn], ['Closing', record.closingPhotoUrl, record.checkOut]].map(([label, url, time]) => url && <figure key={label}><img src={url} alt={`${label} attendance selfie`} /><figcaption><strong>{label}</strong><span>{time}</span></figcaption></figure>)}</div></div>}
