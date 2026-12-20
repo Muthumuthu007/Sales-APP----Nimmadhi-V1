@@ -32,7 +32,7 @@ const EmployeeAttendance = () => {
   const requiresLocation = record?.requiresLocation !== false;
   const active = record?.attendanceStatus === 'ACTIVE';
   const elapsedSeconds = active && record?.openingAt ? Math.max(0, Math.floor((clockNow + serverClockOffset - Date.parse(record.openingAt)) / 1000)) : null;
-  const deductionHours = elapsedSeconds == null ? 0 : Math.ceil(Math.max(0, 36000 - elapsedSeconds) / 3600);
+  const deductionHours = elapsedSeconds == null ? 0 : Math.ceil(Math.max(0, (record?.fullAttendanceSeconds ?? 36000) - elapsedSeconds) / 3600);
   const shortShift = deductionHours > 0;
   const confirmed = shortShiftConfirmed >= deductionHours;
   const closed = Boolean(record?.closingAt && record?.date === indiaDate());
@@ -70,6 +70,8 @@ const EmployeeAttendance = () => {
         const now = Date.now();
         setClockNow(now);
         setServerClockOffset(Date.parse(record.openingAt) + err.response.data.workedSeconds * 1000 - now);
+        const target = err.response.data.fullAttendanceSeconds;
+        if (target != null) setRecord(previous => ({ ...previous, fullAttendanceSeconds: target }));
         setShortShiftConfirmed(0);
         setError('சம்பளப் பிடித்தத்தைச் சரிபார்த்து மீண்டும் உறுதிப்படுத்தவும்.');
         return;
