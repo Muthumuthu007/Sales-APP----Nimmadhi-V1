@@ -34,3 +34,13 @@ test('estimate-only complimentary summary shows offered quantity instead of a mi
 test('allocated complimentary summary retains actual quantities',()=>{
  assert.deepEqual(complimentaryQuantitySummary(orderContents([bed])),{label:'Total complimentary quantity',quantity:3,note:''});
 });
+
+test('factory load shows only explicitly assigned complimentary rows',()=>{
+ const mattress={productId:'BED',quantity:1,freeItems:[{productId:'GODOWN-PILLOW',quantity:2}]};
+ const protector={productId:'FACTORY-PROTECTOR',quantity:1,isFree:true,parentProductId:'BED'};
+ assert.equal(orderContents([mattress]).complimentaryTotal,2);
+ assert.equal(orderContents([mattress],{assignedOnly:true}).complimentaryTotal,0);
+ const contents=orderContents([mattress,protector],{assignedOnly:true});
+ assert.equal(contents.complimentaryTotal,1);
+ assert.equal(contents.complimentary[0].productId,'FACTORY-PROTECTOR');
+});

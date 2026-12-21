@@ -7,16 +7,16 @@ export const itemQuantity=item=>{
  if(value===null || value===undefined || value==='')return null;
  const number=Number(value);return Number.isFinite(number)&&number>=0?number:null;
 };
-export function orderContents(items=[]){
+export function orderContents(items=[],{assignedOnly=false}={}){
  const products=items.filter(item=>!isComplimentaryItem(item));
  const flat=items.filter(isComplimentaryItem),gifts=[];
  const parents=new Map();
  for(const product of products){
   for(const gift of product.freeItems || []){
-   const pid=id(gift);if(!pid){if(gift.productName)gifts.push({...gift,isFree:true,complimentaryFor:[{productId:id(product),productName:customProductName(product.productName || id(product),product.customSize)}]});continue;}
+   const pid=id(gift);if(!pid){if(!assignedOnly && gift.productName)gifts.push({...gift,isFree:true,complimentaryFor:[{productId:id(product),productName:customProductName(product.productName || id(product),product.customSize)}]});continue;}
    if(!parents.has(pid))parents.set(pid,[]);
    parents.get(pid).push({productId:id(product),productName:customProductName(product.productName || product.product_name || id(product),product.customSize)});
-   if(!flat.some(row=>id(row)===pid))gifts.push({...gift,isFree:true,complimentaryFor:[{productId:id(product),productName:customProductName(product.productName || product.product_name || id(product),product.customSize)}]});
+   if(!assignedOnly && !flat.some(row=>id(row)===pid))gifts.push({...gift,isFree:true,complimentaryFor:[{productId:id(product),productName:customProductName(product.productName || product.product_name || id(product),product.customSize)}]});
   }
  }
  for(const gift of flat){
@@ -24,7 +24,7 @@ export function orderContents(items=[]){
   gifts.push({...gift,complimentaryFor:related});
  }
  // Offers are estimates, not approved stock obligations. Keep their total separate.
- if(!flat.length)for(const product of products){
+ if(!assignedOnly && !flat.length)for(const product of products){
   if(product.freeItems?.length)continue;
   for(const offer of product.complimentaryOffers || []){
    if(offer.currentConfiguration || !Number.isFinite(Number(offer.freeQuantity)) || !(Number(offer.freeQuantity)>0))continue;
