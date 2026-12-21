@@ -34,6 +34,7 @@ import InvoiceSalesReport from '../components/InvoiceSalesReport';
 import {reportInvoices} from '../utils/reportInvoices';
 import {outletAvailableStock} from '../utils/salesStock';
 import GroupedStockTable from '../components/GroupedStockTable';
+import OutletStockDownload from '../components/OutletStockDownload';
 import AfterSales from './AfterSales';
 import ProductMrp from '../components/ProductMrp';
 import {businessDate} from '../utils/businessDate';
@@ -1315,32 +1316,37 @@ const OutletView = () => {
                   <ErrorState error={stockError} onRetry={() => setStockReload(value => value + 1)} />
                 </div>
               ) : (
-                <GroupedStockTable
-                  catalogue={productOptions}
-                  columns={!isGodown ? [
-                    {key:'productName',label:'Product'},
-                    {key:'mappedMrp',label:'MRP',render:row=><ProductMrp item={row} label={false}/>},
-                    {key:'availableQty',label:'Available Quantity',render:row=>Math.max(0,Number(row.closingQty || 0)-Number(row.reservedQty || 0))},
-                  ] : godownStockView === 'CURRENT' ? [
-                    {key:'productName',label:'Product',render:row=>row.productName || 'Product name unavailable'},
-                    {key:'mappedMrp',label:'MRP',render:row=><ProductMrp item={row} label={false}/>},
-                    {key:'closingQty',label:'Current Stock',align:'center',render:row=>Number(row.closingQty || 0)},
-                    {key:'reservedQty',label:'Reserved',align:'center',render:row=>Number(row.reservedQty || 0)},
-                    {key:'availableQty',label:'Available to Dispatch',align:'center',render:row=>Number(row.availableQty ?? (Number(row.closingQty || 0)-Number(row.reservedQty || 0)))},
-                    {key:'lastUpdated',label:'Last Updated',render:row=>row.lastUpdated ? new Date(row.lastUpdated).toLocaleString() : '—'},
-                  ] : [
-                    { key: 'productName', label: 'Product Name', render: (row) => row.productName || 'Product name unavailable' },
-                    {key:'mappedMrp',label:'MRP',render:row=><ProductMrp item={row} label={false}/>},
-                    { key: 'openingQty', label: 'Opening', align: 'center', render: (row) => row.openingQty || 0 },
-                    { key: 'receivedQty', label: 'Received', align: 'center', render: (row) => row.receivedQty || 0 },
-                    { key: 'soldQty', label: 'Sold', align: 'center', render: (row) => row.soldQty || 0 },
-                    { key: 'transferOutQty', label: 'Transferred Out', align: 'center', render: row => row.transferOutQty || 0 },
-                    { key: 'closingQty', label: 'Closing', align: 'center', render: (row) => row.closingQty || 0 },
-                    { key: 'lastUpdated', label: isGodown?'Last Updated':'Stock Date', render: (row) => row.lastUpdated ? new Date(row.lastUpdated).toLocaleDateString() : '-' }
-                  ]} 
-                  data={isGodown?stockItems:stockItems.filter(row=>Number(row.closingQty || 0)-Number(row.reservedQty || 0)>0)}
-                  emptyStateMessage="No tracked operational inventory found."
-                />
+                <>
+                  {!isGodown && <div style={{ padding: '1rem 1.5rem' }}>
+                    <OutletStockDownload items={stockItems} outletId={outletId} date={stockDay} />
+                  </div>}
+                  <GroupedStockTable
+                    catalogue={productOptions}
+                    columns={!isGodown ? [
+                      {key:'productName',label:'Product'},
+                      {key:'mappedMrp',label:'MRP',render:row=><ProductMrp item={row} label={false}/>},
+                      {key:'availableQty',label:'Available Quantity',render:row=>Math.max(0,Number(row.closingQty || 0)-Number(row.reservedQty || 0))},
+                    ] : godownStockView === 'CURRENT' ? [
+                      {key:'productName',label:'Product',render:row=>row.productName || 'Product name unavailable'},
+                      {key:'mappedMrp',label:'MRP',render:row=><ProductMrp item={row} label={false}/>},
+                      {key:'closingQty',label:'Current Stock',align:'center',render:row=>Number(row.closingQty || 0)},
+                      {key:'reservedQty',label:'Reserved',align:'center',render:row=>Number(row.reservedQty || 0)},
+                      {key:'availableQty',label:'Available to Dispatch',align:'center',render:row=>Number(row.availableQty ?? (Number(row.closingQty || 0)-Number(row.reservedQty || 0)))},
+                      {key:'lastUpdated',label:'Last Updated',render:row=>row.lastUpdated ? new Date(row.lastUpdated).toLocaleString() : '—'},
+                    ] : [
+                      { key: 'productName', label: 'Product Name', render: (row) => row.productName || 'Product name unavailable' },
+                      {key:'mappedMrp',label:'MRP',render:row=><ProductMrp item={row} label={false}/>},
+                      { key: 'openingQty', label: 'Opening', align: 'center', render: (row) => row.openingQty || 0 },
+                      { key: 'receivedQty', label: 'Received', align: 'center', render: (row) => row.receivedQty || 0 },
+                      { key: 'soldQty', label: 'Sold', align: 'center', render: (row) => row.soldQty || 0 },
+                      { key: 'transferOutQty', label: 'Transferred Out', align: 'center', render: row => row.transferOutQty || 0 },
+                      { key: 'closingQty', label: 'Closing', align: 'center', render: (row) => row.closingQty || 0 },
+                      { key: 'lastUpdated', label: isGodown?'Last Updated':'Stock Date', render: (row) => row.lastUpdated ? new Date(row.lastUpdated).toLocaleDateString() : '-' }
+                    ]}
+                    data={isGodown?stockItems:stockItems.filter(row=>Number(row.closingQty || 0)-Number(row.reservedQty || 0)>0)}
+                    emptyStateMessage="No tracked operational inventory found."
+                  />
+                </>
               )}
             </CardContent>
           </Card>
