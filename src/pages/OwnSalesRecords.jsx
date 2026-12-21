@@ -6,7 +6,7 @@ import PaymentSplitInput from '../components/PaymentSplitInput';
 import {splitPayments} from '../utils/paymentSplits';
 import {editableDeliveryMode} from '../utils/salesValidation';
 import SalesBill from '../components/SalesBill';
-import React,{useCallback,useEffect,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
 import api from '../api/axios';import {idempotentPost} from '../api/idempotent';
 import {Card,CardContent,CardHeader} from '../components/ui/Card';import {Button} from '../components/ui/Button';import {Input,Select} from '../components/ui/Input';import {Table} from '../components/ui/Table';import {Modal} from '../components/ui/Modal';
 import GroupedProductPicker from '../components/GroupedProductPicker';import PaymentBreakdown from '../components/PaymentBreakdown';
@@ -17,26 +17,42 @@ function editor(invoice){return {expectedVersion:invoice.editVersion,date:invoic
 const noOutlets=[];
 export default function OwnSalesRecords({outletId,readOnly=false,outlets=noOutlets}){
  const [day,setDay]=useState(today),[search,setSearch]=useState(''),[records,setRecords]=useState([]),[products,setProducts]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const [startDate,setStartDate]=useState(today),[endDate,setEndDate]=useState(today);
+ const [invoiceType,setInvoiceType]=useState('');
  const [bill,setBill]=useState(null);
  const [now,setNow]=useState(Date.now);
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
  const [deletedRecords,setDeletedRecords]=useState([]),[showDeleted,setShowDeleted]=useState(false),[deleteTarget,setDeleteTarget]=useState(null),[deleteReason,setDeleteReason]=useState(''),[deleting,setDeleting]=useState(false),[deleteError,setDeleteError]=useState('');
  const [target,setTarget]=useState(null),[form,setForm]=useState(null),[saving,setSaving]=useState(false),[editError,setEditError]=useState('');
- const load=useCallback(async()=>{setLoading(true);setError('');try{
+ const loadVersion=useRef(0);
+ const load=useCallback(async()=>{const version=++loadVersion.current;setLoading(true);setError('');try{
+  if(!readOnly && (!startDate || !endDate || startDate>endDate)){
+   setRecords([]);setError('Choose a valid start and end date.');return;
+  }
   const ids=outletId?[outletId]:readOnly?outlets.map(item=>item.outletId):[];
-  const invoices=await Promise.all(ids.map(async id=>{const sales=await api.get(readOnly?'/manager/factory-management/sales-records':'/outlet/sales-records',{params:{outletId:id,date:day,...(readOnly?{includeDeleted:'true'}:{})}});return {active:(sales.invoices || []).map(invoice=>({...invoice,outletId:id})),deleted:(sales.deletedInvoices || []).map(invoice=>({...invoice,outletId:id}))};}));
+  const invoices=await Promise.all(ids.map(async id=>{const sales=await api.get(readOnly?'/manager/factory-management/sales-records':'/outlet/sales-records',{params:{outletId:id,...(readOnly?{date:day,includeDeleted:'true'}:{startDate,endDate})}});return {active:(sales.invoices || []).map(invoice=>({...invoice,outletId:id})),deleted:(sales.deletedInvoices || []).map(invoice=>({...invoice,outletId:id}))};}));
+  if(version!==loadVersion.current)return;
   setRecords(invoices.flatMap(result=>result.active));setDeletedRecords(invoices.flatMap(result=>result.deleted));
-  if(!readOnly){const catalogue=await api.get('/products',{params:{outletId}});setProducts((catalogue.products || []).map(productionOption));}
- }catch(err){setError(err.response?.data?.error || 'Unable to load sales records.');setRecords([]);setDeletedRecords([]);}finally{setLoading(false);}},[outletId,day,readOnly,outlets]);
+  if(!readOnly){const catalogue=await api.get('/products',{params:{outletId}});if(version===loadVersion.current)setProducts((catalogue.products || []).map(productionOption));}
+ }catch(err){if(version===loadVersion.current){setError(err.response?.data?.error || 'Unable to load sales records.');setRecords([]);setDeletedRecords([]);}}finally{if(version===loadVersion.current)setLoading(false);}},[outletId,day,startDate,endDate,readOnly,outlets]);
  useEffect(()=>{load();},[load]);
  const update=(key,value)=>setForm(current=>({...current,[key]:value}));
  const line=(index,change)=>setForm(current=>({...current,soldItems:current.soldItems.map((item,i)=>i===index?{...item,...change}:item)}));
  const save=async()=>{const access=saleEditAccess(target);if(!access.allowed){setEditError(access.reason);return;}if(!form.editReason.trim()){setEditError('Enter a reason for this correction.');return;}setSaving(true);setEditError('');try{await idempotentPost(api,`/outlet/sales-records/${encodeURIComponent(target.saleReferenceId || target.saleId)}/edit`,{...form,outletId,paymentCorrection:{amount:form.paymentAmount,method:form.paymentMode,...(form.paymentMode==='SPLIT'?{payments:splitPayments(form.paymentSplits)?.payments}:{}),expectedPaid:target.advanceAmount || 0,expectedDue:target.balanceDue || 0},soldItems:form.soldItems.map(item=>({...item,qty:Number(item.qty)}))});setMessage('Sale updated. Payments, stock and factory delivery queues reconciled.');setTarget(null);await load();}catch(err){setEditError(err.response?.data?.error || 'Unable to save this correction.');}finally{setSaving(false);}};
  const deleteSale=async()=>{if(!deleteReason.trim()){setDeleteError('Enter a reason for deleting this sale.');return;}setDeleting(true);setDeleteError('');try{const result=await idempotentPost(api,`/manager/factory-management/sales-records/${encodeURIComponent(deleteTarget.saleReferenceId || deleteTarget.saleId)}/void`,{outletId:deleteTarget.outletId,expectedVersion:deleteTarget.editVersion,expectedPaid:deleteTarget.advanceAmount || 0,expectedDue:deleteTarget.balanceDue || 0,reason:deleteReason.trim()});setMessage(result.message);setDeleteTarget(null);await load();}catch(err){setDeleteError(err.response?.data?.error || 'Unable to delete this sale. Refresh and try again.');}finally{setDeleting(false);}};
- const term=search.trim().toLowerCase();const visible=(readOnly && showDeleted?deletedRecords:records).filter(r=>[r.customerName,r.customerPhone,r.billNo,r.workOrderNo,...r.items.map(i=>i.productName)].join(' ').toLowerCase().includes(term));
+ const term=search.trim().toLowerCase();const visible=(readOnly && showDeleted?deletedRecords:records).filter(r=>(readOnly || !invoiceType || r.invoiceType===invoiceType) && [r.customerName,r.customerPhone,r.billNo,r.workOrderNo,...r.items.map(i=>i.productName)].join(' ').toLowerCase().includes(term));
  const gross=form?.soldItems.reduce((sum,item)=>sum+(showroomPrice(item)?.totalSalesValue || 0),0) || 0;
  const total=form?showroomBillPrice(gross.toFixed(2),form.cashDiscount)?.netBillAmount:null;
- return <div style={{display:'grid',gap:'1rem'}}><Card><CardHeader title="Sales Records" action={<Button variant="secondary" disabled={loading} onClick={load}>Refresh</Button>}/><CardContent><p>{readOnly?'View bills or delete a sale before dispatch with a recorded reason. Deleted sales are excluded from reports and pending payments.':'View own-outlet invoices. Corrections are allowed only within 24 hours of recording and before dispatch. All corrections are retained in history.'}</p><div className="sales-record-controls"><Input label="Sale date" type="date" value={day} onChange={e=>setDay(e.target.value)}/><Input label="Search invoices" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Customer, phone, work order or product…"/></div>{readOnly&&<div style={{display:'flex',gap:'.75rem',marginTop:'1rem'}}><Button variant={showDeleted?'secondary':'primary'} onClick={()=>setShowDeleted(false)}>Active sales ({records.length})</Button><Button variant={showDeleted?'primary':'secondary'} onClick={()=>setShowDeleted(true)}>Deleted sales ({deletedRecords.length})</Button></div>}{message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}{loading?<p role="status">Loading sales records…</p>:<Table columns={[
+ return <div style={{display:'grid',gap:'1rem'}}><Card><CardHeader title="Sales Records" action={<Button variant="secondary" disabled={loading} onClick={load}>Refresh</Button>}/><CardContent><p>{readOnly?'View bills or delete a sale before dispatch with a recorded reason. Deleted sales are excluded from reports and pending payments.':'View own-outlet invoices. Corrections are allowed only within 24 hours of recording and before dispatch. All corrections are retained in history.'}</p><div className="sales-record-controls">{readOnly?<Input label="Sale date" type="date" value={day} onChange={e=>setDay(e.target.value)}/>:<>
+ <Input label="From date" type="date" value={startDate} max={endDate || undefined} onChange={e=>setStartDate(e.target.value)}/>
+ <Input label="To date" type="date" value={endDate} min={startDate || undefined} onChange={e=>setEndDate(e.target.value)}/>
+ <Select label="Invoice type" value={invoiceType} onChange={e=>setInvoiceType(e.target.value)} options={[
+  {value:'',label:'All invoices'},{value:'MATTRESS',label:'Mattress only'},
+  {value:'ACCESSORIES',label:'Accessories only'},{value:'MIXED',label:'Mattress and accessories'},
+  {value:'UNCLASSIFIED',label:'Other or unclassified'},
+ ]}/>
+ </>}<Input label="Search invoices" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Customer, phone, work order or product…"/></div>{readOnly&&<div style={{display:'flex',gap:'.75rem',marginTop:'1rem'}}><Button variant={showDeleted?'secondary':'primary'} onClick={()=>setShowDeleted(false)}>Active sales ({records.length})</Button><Button variant={showDeleted?'primary':'secondary'} onClick={()=>setShowDeleted(true)}>Deleted sales ({deletedRecords.length})</Button></div>}{message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}{loading?<p role="status">Loading sales records…</p>:<Table columns={[
+ ...(!readOnly?[{key:'saleDate',label:'Sale date'}]:[]),
  ...(readOnly?[{key:'outletId',label:'Own outlet',render:r=>{const outlet=outlets.find(item=>item.outletId===r.outletId);return outlet?.outletName || outlet?.name || r.outletId;}}]:[]),
  {key:'workOrderNo',label:'Work order / Bill',render:r=><>{r.workOrderNo || r.saleReferenceId}<br/>{r.billNo}{(Number(r.editVersion || 0)>0 || r.corrections?.length>0)&&<strong className="sale-edited-badge" style={{display:'block',marginTop:'.4rem'}}>Edited</strong>}</>},
  {key:'customerName',label:'Customer',render:r=><><strong>{r.customerName}</strong><br/>{r.customerPhone}<br/>{r.customerAddress}</>},
@@ -44,7 +60,7 @@ export default function OwnSalesRecords({outletId,readOnly=false,outlets=noOutle
  {key:'billAmount',label:'Bill',render:r=>money(r.billAmount)}, {key:'advanceAmount',label:'Received',render:r=><>{money(r.advanceAmount)}<PaymentBreakdown amounts={r.paymentBreakdown}/></>},{key:'balanceDue',label:'Pending',render:r=>money(r.balanceDue)},
  {key:'corrections',label:showDeleted?'Deletion audit':'Edit history',render:r=>r.recordStatus==='DELETED'?<><strong>Deleted · Excluded from totals</strong><p>{r.deletionReason}</p><small>{r.deletedBy} · {r.deletedAt}</small></>:<SaleEditHistory invoice={r}/>},
  {key:'edit',label:'Action',render:r=><><Button variant="secondary" onClick={()=>setBill(r)}>View bill</Button>{readOnly && !showDeleted && <><Button variant="secondary" disabled={!r.canDelete} onClick={()=>{setDeleteTarget(r);setDeleteReason('');setDeleteError('');}}>Delete sale</Button>{!r.canDelete&&<small style={{display:'block',maxWidth:200}}>{r.deleteBlockedReason}</small>}</>}{!readOnly && <Button variant="secondary" disabled={!saleEditAccess(r,now).allowed} onClick={()=>{setTarget(r);setForm(editor(r));setEditError('');}}>Edit sale</Button>}{!readOnly && !saleEditAccess(r,now).allowed&&<small style={{display:'block',maxWidth:200}}>{saleEditAccess(r,now).reason}</small>}</>}
- ]} data={visible} emptyStateMessage="No sales records for this date."/>}</CardContent></Card>
+ ]} data={visible} emptyStateMessage={readOnly?"No sales records for this date.":"No invoices match these filters."}/>}</CardContent></Card>
  <Modal isOpen={Boolean(deleteTarget)} onClose={()=>!deleting&&setDeleteTarget(null)} title="Delete sale"><div style={{display:'grid',gap:'1rem'}}>
  {deleteTarget&&<><p><strong>{deleteTarget.workOrderNo || deleteTarget.saleReferenceId} · {deleteTarget.customerName}</strong><br/>Bill: {money(deleteTarget.billAmount)} · Received: {money(deleteTarget.advanceAmount)} · Pending: {money(deleteTarget.balanceDue)}</p><p>This removes the sale from reports and pending payments, restores stock deducted by this sale and cancels its pending factory order. The original bill, payment history and your reason are retained under Deleted sales.</p>{Number(deleteTarget.advanceAmount)>0&&<p>Recorded money remains in the audit. Deleting this sale does not refund the customer.</p>}</>}
  <Input label="Deletion reason (required)" value={deleteReason} maxLength={500} onChange={e=>setDeleteReason(e.target.value)} disabled={deleting}/>{deleteError&&<p role="alert">{deleteError}</p>}

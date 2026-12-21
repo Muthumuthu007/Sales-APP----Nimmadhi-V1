@@ -23,6 +23,17 @@ const reportLinks = {
  'Outlet Details':'/outlets',
  'Payroll Attendance and Incentives':'/salary',
 };
+
+function reportDestination(source) {
+ const pathname=reportLinks[source.report];
+ if (source.report!=='Sales Record') return pathname;
+ const params=new URLSearchParams();
+ for (const field of ['outletId','startDate','endDate']) {
+  if (source[field]) params.set(field,source[field]);
+ }
+ return {pathname,search:params.toString()};
+}
+
 const examples = [
  'What were the sales for NIM001 this month?',
  'Show the closing stock for NIM001 today.',
@@ -117,7 +128,7 @@ export default function AskSales() {
        <dt>{key}</dt><dd>{value}</dd>
       </React.Fragment>)}
      </dl>)}
-     {reportLinks[source.report] && <Link to={reportLinks[source.report]}>Open report area</Link>}
+     {reportLinks[source.report] && <Link to={reportDestination(source)}>Open report area</Link>}
     </details>)}
     {message.retry && index===messages.length-1 &&
      <Button type="button" variant="secondary" disabled={pending} onClick={()=>send(message.retry,true)}>Retry</Button>}
