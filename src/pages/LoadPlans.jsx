@@ -322,6 +322,7 @@ const LoadPlans = () => {
         onClose={() => { if (!savingAllocation) { allocationRequest.current++; setAllocationPlan(null); } }}
         title={`Assign fulfillment source — ${allocationPlan?.displayId || compactId(allocationPlan?.loadPlanId)}`}
       >
+        <p>Outlet: <strong>{outletLabel(allocationPlan?.outletId, outlets)}</strong></p>
         <p className="allocation-help">{allocationPlan?.independentComplimentarySources?'Assign the main product and each complimentary product independently. For example, send the bed from Factory and pillows from Godown, or choose the same source for both. Godown quantities are reserved when saved.':'Split an approved product between Factory and Godown. Source quantities must match the approved quantity. Godown quantities are reserved when saved.'}</p>
         {allocationError && <div role="alert" className="allocation-error">{allocationError}</div>}
         {allocationLoading && <p role="status">Loading source assignments…</p>}
