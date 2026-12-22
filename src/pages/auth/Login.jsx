@@ -9,6 +9,7 @@ import './Login.css';
 const Login = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [stallId, setStallId] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   
@@ -28,7 +29,8 @@ const Login = () => {
     try {
       const response = await loginApi({ 
         username: username.trim(), 
-        password 
+        password,
+        ...(stallId.trim() ? { stallId: stallId.trim() } : {}),
       });
       
       // Centralized authentication mapping for all 3 setups
@@ -159,6 +161,15 @@ const Login = () => {
                   />
                 </div>
               </div>
+
+              <details className="premium-input-group">
+                <summary>Sign in to a linked stall</summary>
+                <label className="premium-label" htmlFor="login-stall">Stall code</label>
+                <input id="login-stall" className="premium-input" value={stallId}
+                  onChange={event => setStallId(event.target.value)} autoComplete="off"
+                  autoCapitalize="characters" maxLength={30} disabled={isLoading}
+                  placeholder="Enter the stall code" />
+              </details>
 
               <button 
                 type="submit" 
