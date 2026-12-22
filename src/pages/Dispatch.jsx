@@ -1,3 +1,4 @@
+import { newestFirst } from '../utils/newestFirst';
 import {dispatchGroups,dispatchGroupLabel} from '../utils/dispatchGroups';
 import './Orders.css';
 import {orderContents} from '../utils/orderContents';
@@ -72,7 +73,7 @@ const Dispatch = () => {
   const outletBatches = batches.filter(row => selectedOutletId === 'ALL' || row.outletId === selectedOutletId);
   const pendingBatches = outletBatches.filter(row => row.dispatchOrigin === 'PENDING');
   const visibleBatches = historyTab === 'PENDING' ? pendingBatches : outletBatches;
-  const historyGroups=dispatchGroups(historyTab==='PLANS'?visibleOrders:visibleBatches);
+  const historyGroups=dispatchGroups(newestFirst(historyTab === 'PLANS' ? visibleOrders : visibleBatches, 'dispatchedAt', 'createdAt'));
 
   const handleOutletChange = (event) => {
     const outletId = event.target.value;

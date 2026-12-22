@@ -7,7 +7,7 @@ import {Button} from './ui/Button';
 import {Input} from './ui/Input';
 import './VehicleLoadQR.css';
 
-export default function VehicleLoadQR({load,onDone,onBusyChange}){
+export default function VehicleLoadQR({load,onDone,onBusyChange,outlets,godowns}){
  const [state,setState]=useState(null),[value,setValue]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[camera,setCamera]=useState(false);
  const inFlight=useRef(false),scanner=useRef(null),field=useRef(null),lastRead=useRef({});
  useEffect(()=>{onBusyChange?.(busy);},[busy,onBusyChange]);
@@ -57,7 +57,7 @@ export default function VehicleLoadQR({load,onDone,onBusyChange}){
    <div className="vehicle-qr-lines">{state.lines.map(line=><div key={line.lineKey}><div><strong>{line.productName || line.productId}<ProductCode item={line}/></strong><small>Order {line.orderNumber || line.orderId} · {line.outletId}</small></div><span className={line.scanned===line.quantity?'vehicle-qr-complete':''}>{line.scanned} / {line.quantity}</span></div>)}</div>
    {load.plans?.filter(plan=>plan.godownAssignments?.length).map(plan=><details key={plan.loadPlanId}>
     <summary>Godown assignments · Order {plan.orderNumber || plan.orderId}</summary>
-    <OtherSourceAssignments items={plan.godownAssignments} source="Godown"/>
+    <OtherSourceAssignments items={plan.godownAssignments} source="Godown" outlets={outlets} godowns={godowns}/>
    </details>)}
    {!!state.units.length&&<details><summary>Scanned units ({state.units.length})</summary><ul className="vehicle-qr-units">{state.units.map(unit=><li key={unit.unitId}><span>{unit.unitId}</span>{ready&&<Button writeAction variant="secondary" disabled={busy} onClick={()=>accept(unit.unitId,true)}>Remove</Button>}</li>)}</ul></details>}
    <div className="vehicle-qr-footer"><Button variant="secondary" disabled={busy} onClick={()=>refresh().catch(()=>setError('Unable to refresh saved scans.'))}>Refresh progress</Button>{finished?<Button onClick={onDone}>Done</Button>:<Button writeAction disabled={busy||(!state.complete&&!state.qrSyncPending)} onClick={finish}>{busy?'Confirming…':state.qrSyncPending?'Finish QR synchronization':'Confirm QR dispatch of entire load'}</Button>}</div>

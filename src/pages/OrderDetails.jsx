@@ -16,7 +16,7 @@ import { Button } from '../components/ui/Button';
 import { Input, Select } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { LoadingState, ErrorState } from '../components/ui/StateContainers';
-import { fetchAllOrders, approveOrder, rejectOrder, fetchOutlets, fetchLoadPlans, fetchOutletStockForApproval } from '../api/manager';
+import { fetchAllOrders, approveOrder, rejectOrder, fetchOutlets, fetchLoadPlans, fetchOutletStockForApproval, fetchGodowns, fetchGodownStock } from '../api/manager';
 import api from '../api/axios';
 import UndoPlanButton from '../components/UndoPlanButton';
 import { outletLabel } from '../utils/outlets';
@@ -40,6 +40,36 @@ const OrderDetails = () => {
   const [stockLoading, setStockLoading] = useState(true);
   const [stockError, setStockError] = useState('');
   const [stockRefresh, setStockRefresh] = useState(0);
+  const [godownBalances, setGodownBalances] = useState([]);
+  const [godownStockLoading, setGodownStockLoading] = useState(true);
+  const [godownStockError, setGodownStockError] = useState('');
+  useEffect(() => {
+    if (!order?.outletId) return;
+    let active = true;
+    setGodownStockLoading(true);
+    setGodownStockError('');
+    setGodownBalances([]);
+    async function loadGodownStock() {
+      try {
+        const { godowns = [] } = await fetchGodowns();
+        const balances = await Promise.allSettled(godowns.map(async (godown) => {
+          const { stock = [] } = await fetchGodownStock(godown.godownId);
+          return {
+            ...godown,
+            quantities: new Map(stock.map(row => [row.productId, Math.max(0, Number(row.availableQty))])),
+          };
+        }));
+        if (!active) return;
+        setGodownBalances(balances.map((result, index) => result.status === 'fulfilled' ? result.value : godowns[index]));
+      } catch {
+        if (active) setGodownStockError('Godown stock is unavailable.');
+      } finally {
+        if (active) setGodownStockLoading(false);
+      }
+    }
+    void loadGodownStock();
+    return () => { active = false; };
+  }, [order?.outletId, stockRefresh]);
   useEffect(() => {
     if (!order?.outletId) return;
     let active = true;
@@ -310,7 +340,7 @@ const OrderDetails = () => {
           <CardHeader title="Order approval" />
           <CardContent style={{ padding: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0.5rem' }}>
-              <Button variant="secondary" onClick={() => setStockRefresh((value) => value + 1)} disabled={stockLoading}>Refresh outlet stock</Button>
+              <Button variant="secondary" onClick={() => setStockRefresh((value) => value + 1)} disabled={stockLoading || godownStockLoading}>Refresh stock</Button>
             </div>
             {/* Custom Table Interface */}
             <div className="approval-table-wrapper">
@@ -336,6 +366,19 @@ const OrderDetails = () => {
                             {outletStock[item.product_id].quantity === 0 && <span> · Out of stock</span>}
                             <small style={{ display: 'block', color: 'var(--color-text-muted)' }}>Latest stock date: {outletStock[item.product_id].stockDate}</small>
                           </> : <span>No outlet stock recorded</span>}
+                        </div>
+                        <div style={{ marginTop: '0.35rem', fontSize: '0.8rem' }}>
+                          <strong>Godown stock available</strong>
+                          {godownStockLoading ? <div>Loading godown stock…</div>
+                            : godownStockError ? <div>{godownStockError}</div>
+                            : !godownBalances.length ? <div>No godowns configured</div>
+                            : godownBalances.map(godown => (
+                              <div key={godown.godownId}>
+                                {godown.godownName || godown.godownId}: {godown.quantities
+                                  ? `${godown.quantities.get(item.product_id) ?? 0} unit(s)`
+                                  : 'Unavailable'}
+                              </div>
+                            ))}
                         </div>
                         {item.maxProduce !== undefined && (
                           <div style={{ fontSize: '0.75rem', color: 'var(--color-primary)' }}>{item.isCustomized ? 'Base model capacity' : 'Max Production'}: {item.maxProduce}</div>

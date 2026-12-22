@@ -1,3 +1,4 @@
+import { newestFirst } from '../utils/newestFirst';
 import OtherSourceAssignments from '../components/OtherSourceAssignments';
 import ProductCode from '../components/ProductCode';
 import {dispatchGroups,dispatchGroupLabel} from '../utils/dispatchGroups';
@@ -56,7 +57,7 @@ export default function DispatchPlans({ pendingOnly = false, outletFilter = '', 
   const sourceOptions = useMemo(() => [{ value: 'ALL', label: 'All sources' }, { value: 'FACTORY', label: 'Factory' }, { value: 'GODOWN', label: 'Godown' }], []);
   const godownOptions = useMemo(() => [{ value: 'ALL', label: 'All godowns' }, ...godowns.map((godown) => ({ value: godown.godownId, label: `${godown.godownName || godown.godownId} (${godown.godownId})` }))], [godowns]);
   const visibleLines = lines.filter((line) => !outletFilter || outletLabel(line.destinationOutletId, outlets).toLowerCase().includes(outletFilter.toLowerCase()));
-  const groupedLines = dispatchGroups(visibleLines);
+  const groupedLines = dispatchGroups(newestFirst(visibleLines, ...(showCompleted ? ['dispatchedAt', 'createdAt'] : ['createdAt'])));
   const lineActions = line => (<div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
       {!godownMode && line.sourceType === 'FACTORY' && !line.vehicleLoadId && !Number(line.dispatchedQty || 0) && !pendingOnly && <span>Add this plan in Create Load</span>}
       {!godownMode && line.sourceType === 'GODOWN' && <span>Assigned to godown</span>}

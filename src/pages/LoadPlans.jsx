@@ -1,3 +1,4 @@
+import { newestFirst } from '../utils/newestFirst';
 import ProductCode from '../components/ProductCode';
 import './Orders.css';
 import {orderContents} from '../utils/orderContents';
@@ -302,7 +303,7 @@ const LoadPlans = () => {
           <CardContent style={{ padding: 0 }}>
             <div className="order-summary-list load-plan-summary-list">
               {!visiblePlans.length && <p className="order-list-empty">No load plans found for this selection.</p>}
-              {visiblePlans.map(row => {
+              {newestFirst(visiblePlans, 'createdAt').map(row => {
                 const items=row.items?.length?row.items:[row],contents=orderContents(items);
                 return <article className="order-summary-card" key={row.loadPlanId}>
                   <div className="order-summary-heading"><div><strong className="order-summary-reference">{row.displayId || compactId(row.loadPlanId)}</strong><span className="order-summary-outlet">{outletLabel(row.outletId,outlets)}</span></div><span className="load-plan-order-reference">Order {row.orderDisplayId || '—'}</span></div>

@@ -1,3 +1,4 @@
+import { newestFirst } from '../utils/newestFirst';
 import {orderContents} from '../utils/orderContents';
 import OrderContentsColumn from '../components/OrderContentsColumn';
 import React, { useState, useEffect } from 'react';
@@ -41,8 +42,8 @@ const Orders = () => {
       try {
         const response = await fetchOrders(activeTab);
         if (isMounted) {
-          // Assume response returns array directly, or response.orders
-          setOrders(Array.isArray(response) ? response : (response.orders || []));
+          const rows = Array.isArray(response) ? response : (response.orders || []);
+          setOrders(newestFirst(rows, 'createdAt'));
         }
       } catch (err) {
         if (isMounted) {
