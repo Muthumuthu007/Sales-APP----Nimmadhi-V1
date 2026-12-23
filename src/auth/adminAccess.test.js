@@ -36,8 +36,13 @@ test('every assignable manager menu destination has its own permission option',a
  const {readFile}=await import('node:fs/promises');
  const sidebar=await readFile(new URL('../components/ui/Sidebar.jsx',import.meta.url),'utf8');
  const menu=sidebar.match(/const managerLinks = \[([\s\S]*?)\n {2}\];/)[1];
- const routes=[...menu.matchAll(/to: '([^']+)'/g)].map(match=>match[1]).filter(route=>!['/admin-management','/ask-sales','/my-attendance','/my-profile'].includes(route));
+ const routes=[...menu.matchAll(/to: '([^']+)'/g)].map(match=>match[1]).filter(route=>!['/admin-management','/ask-sales','/my-attendance','/my-profile','/outlets/stalls'].includes(route));
  assert.deepEqual(new Set(adminModules.map(([, ,route])=>route)),new Set(routes));
+});
+
+test('stall directory inherits the Outlets permission', () => {
+ assert.equal(canAccessAdminPath({restricted:true,modules:['OUTLETS']}, '/outlets/stalls'), true);
+ assert.equal(canAccessAdminPath({restricted:true,modules:['CREATE_USER']}, '/outlets/stalls'), false);
 });
 
 test('payment-only admin sees payment module without factory dispatch access',()=>{

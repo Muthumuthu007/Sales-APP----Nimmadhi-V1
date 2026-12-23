@@ -30,6 +30,7 @@ const Sidebar = ({ isOpen, onClose, modal=true, onPointerEnter, onPointerLeave }
     { to: '/attendance', icon: <ClipboardCheck size={20} />, label: 'Attendance' },
     { to: '/outlets/overview', icon: <LayoutDashboard size={20} />, label: 'Outlet Dashboard' },
     { to: '/outlets', icon: <Store size={20} />, label: 'Outlets' },
+    { to: '/outlets/stalls', icon: <Store size={20} />, label: 'Stalls' },
     { to: '/combos', icon: <Gift size={20} />, label: 'Combos' },
     { to: '/complimentary-products', icon: <Gift size={20} />, label: 'Complimentary Products' },
     { to: '/discounts', icon: <BadgeIndianRupee size={20} />, label: 'Discounts' },

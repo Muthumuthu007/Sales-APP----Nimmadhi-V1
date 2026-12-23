@@ -1,3 +1,4 @@
+import Stalls from './pages/Stalls';
 import EmployeeProfile from './pages/EmployeeProfile';
 import AdminAttendance from './pages/AdminAttendance';
 import AskSales from './pages/AskSales';
@@ -79,6 +80,7 @@ function App() {
                 <Dashboard />
               </ProtectedRoute>
             } />
+            <Route path="outlets/stalls" element={<ProtectedRoute allowedRoles={['MANAGER']}><Stalls /></ProtectedRoute>} />
             <Route path="outlets/overview" element={<ProtectedRoute allowedRoles={['MANAGER']}><OutletDashboard/></ProtectedRoute>}/>
             <Route path="orders" element={
               <ProtectedRoute allowedRoles={['MANAGER']}>
