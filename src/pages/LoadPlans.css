@@ -373,3 +373,12 @@
 .load-plan-summary-list .load-plan-actions button {width:auto;flex:0 0 auto}
 .load-plan-summary-list .order-summary-counts {flex:1 0 220px}
 @media(max-width:650px){.load-plan-summary-list .load-plan-actions button{flex:1 1 120px}.load-plan-summary-list .order-summary-counts{flex:auto}}
+
+.allocation-product-group {
+  display: grid;
+  gap: .65rem;
+  margin-bottom: 1rem;
+  padding: .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}

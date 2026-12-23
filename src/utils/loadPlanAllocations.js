@@ -1,3 +1,14 @@
+export function combineAllocationSources(rows) {
+ const sources = new Map();
+ for (const row of rows) {
+  const key = JSON.stringify([row.productId, row.sourceType, row.sourceLocationId]);
+  const existing = sources.get(key);
+  if (existing) existing.quantity += Number(row.quantity);
+  else sources.set(key, { ...row, quantity: Number(row.quantity) });
+ }
+ return [...sources.values()];
+}
+
 export function splitAllocation(rows, index, id) {
  const row=rows[index], quantity=Number(row?.quantity);
  if(!row || !Number.isSafeInteger(quantity) || quantity<2) return rows;

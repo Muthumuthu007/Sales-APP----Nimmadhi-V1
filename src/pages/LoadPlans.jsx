@@ -1,13 +1,10 @@
 import { newestFirst } from '../utils/newestFirst';
-import ProductCode from '../components/ProductCode';
 import './Orders.css';
 import {orderContents} from '../utils/orderContents';
 import OrderContentsColumn,{OrderContentsColumns} from '../components/OrderContentsColumn';
-import {customProductName} from '../utils/saleProductName';
 import ProductListBlocks from '../components/ProductListBlocks';
-import ProductMrp from '../components/ProductMrp';
 import {businessDate} from '../utils/businessDate';
-import {splitAllocation, allocationPayload} from '../utils/loadPlanAllocations';
+import {splitAllocation, allocationPayload, combineAllocationSources} from '../utils/loadPlanAllocations';
 import OrderProduct from '../components/OrderProduct';
 import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader } from '../components/ui/Card';
@@ -119,6 +116,16 @@ const LoadPlans = () => {
     })).filter((item) => item.productId && item.quantity > 0);
   };
 
+  const allocationProducts = new Map();
+  for (const item of planItems(allocationPlan)) {
+    const product = allocationProducts.get(item.productId);
+    if (product) product.quantity += item.quantity;
+    else allocationProducts.set(item.productId, { ...item, sources: [] });
+  }
+  allocationRows.forEach((row, index) => {
+    allocationProducts.get(row.productId)?.sources.push({ row, index });
+  });
+
   const openAllocation = async (plan) => {
     const requestId = ++allocationRequest.current;
     setAllocationLoading(true);
@@ -126,17 +133,17 @@ const LoadPlans = () => {
     setAllocationPlan(plan);
     setAllocationError(null);
     const items = planItems(plan);
-    setAllocationRows(items.map((item) => ({ ...item, sourceType: 'FACTORY', sourceLocationId: 'FACTORY' })));
+    setAllocationRows(combineAllocationSources(items.map((item) => ({ ...item, sourceType: 'FACTORY', sourceLocationId: 'FACTORY' }))));
     try {
       const existing = await fetchLoadPlanFulfillment(plan.loadPlanId || plan.id, plan.orderId);
       if (requestId !== allocationRequest.current) return;
       const resolvedPlan={...plan,items:existing?.items?.length?existing.items:plan.items,independentComplimentarySources:existing?.independentComplimentarySources};
       const resolvedItems=planItems(resolvedPlan);
       setAllocationPlan(resolvedPlan);
-      setAllocationRows(resolvedItems.map(item=>({...item,sourceType:'FACTORY',sourceLocationId:'FACTORY'})));
+      setAllocationRows(combineAllocationSources(resolvedItems.map(item=>({...item,sourceType:'FACTORY',sourceLocationId:'FACTORY'}))));
       const lines = existing?.fulfillments || [];
       if (lines.length) {
-        setAllocationRows([...lines.map((line, index) => ({
+        setAllocationRows(combineAllocationSources([...lines.map((line, index) => ({
           ...resolvedItems.find(item => item.productId === line.productId),
           ...line,
           id: `${line.productId}-${index}`,
@@ -145,7 +152,7 @@ const LoadPlans = () => {
           quantity: Number(line.quantity || 0),
           sourceType: line.sourceType,
           sourceLocationId: line.sourceLocationId || 'FACTORY',
-        })),...resolvedItems.filter(item=>!lines.some(line=>line.productId===item.productId)).map(item=>({...item,sourceType:'FACTORY',sourceLocationId:'FACTORY'}))]);
+        })),...resolvedItems.filter(item=>!lines.some(line=>line.productId===item.productId)).map(item=>({...item,sourceType:'FACTORY',sourceLocationId:'FACTORY'}))]));
       }
     } catch {
       if (requestId === allocationRequest.current) { setAllocationLoadFailed(true); setAllocationError('Unable to load saved assignments. Close and retry before changing sources.'); }
@@ -327,36 +334,48 @@ const LoadPlans = () => {
         <p className="allocation-help">{allocationPlan?.independentComplimentarySources?'Assign the main product and each complimentary product independently. For example, send the bed from Factory and pillows from Godown, or choose the same source for both. Godown quantities are reserved when saved.':'Split an approved product between Factory and Godown. Source quantities must match the approved quantity. Godown quantities are reserved when saved.'}</p>
         {allocationError && <div role="alert" className="allocation-error">{allocationError}</div>}
         {allocationLoading && <p role="status">Loading source assignments…</p>}
-        <div className="allocation-totals">{planItems(allocationPlan).filter((item,index,items)=>items.findIndex(product=>product.productId===item.productId)===index).map(item => {
-          const expected=planItems(allocationPlan).filter(product=>product.productId===item.productId).reduce((sum,product)=>sum+product.quantity,0);
-          const assigned=allocationRows.filter(row=>row.productId===item.productId).reduce((sum,row)=>sum+Number(row.quantity||0),0);
-          return <div key={item.id}><strong>{customProductName(item.productName,item.customSize)}<ProductCode item={item}/>{allocationPlan?.independentComplimentarySources && item.isFree?' · Complimentary':''}</strong><ProductMrp item={item}/><span style={{color:assigned===expected?'var(--color-green)':'var(--color-red)'}}>{assigned} / {expected} units assigned</span></div>;
-        })}</div>
         <fieldset className="allocation-fields" disabled={savingAllocation || allocationLoading}>
         <div className="allocation-list">
-          <ProductListBlocks items={allocationRows} renderItem={(row, index) => (
-            <div className="allocation-row" key={row.id}>
-              <div className="allocation-product"><OrderProduct item={row} /><div className="allocation-row-actions"><Button size="sm" variant="secondary" disabled={Number(row.quantity)<2} onClick={() => setAllocationRows(rows=>splitAllocation(rows,index,crypto.randomUUID()))}>Split quantity</Button>{allocationRows.filter(item=>item.productId===row.productId).length>1 && <Button size="sm" variant="secondary" onClick={()=>setAllocationRows(rows=>rows.filter((_,rowIndex)=>rowIndex!==index))}>Remove source</Button>}</div></div>
-              <Input label={`Quantity — source ${index+1}`} type="number" min="1" step="1" value={row.quantity} onChange={event=>updateAllocationRow(index,{quantity:event.target.value})} />
-              <Select
-                label={`Dispatch from — source ${index+1}`}
-                value={row.sourceType}
-                onChange={(event) => updateAllocationRow(index, {
-                  sourceType: event.target.value,
-                  sourceLocationId: event.target.value === 'FACTORY' ? 'FACTORY' : '',
-                })}
-                options={[{ value: 'FACTORY', label: 'Factory' }, { value: 'GODOWN', label: 'Godown' }]}
-              />
-              {row.sourceType === 'GODOWN' && (
-                <Select
-                  label={`Godown — source ${index+1}`}
-                  value={row.sourceLocationId === 'FACTORY' ? '' : row.sourceLocationId}
-                  onChange={(event) => updateAllocationRow(index, { sourceLocationId: event.target.value })}
-                  options={[{ value: '', label: 'Select Godown' }, ...godowns.map((godown) => ({ value: godown.godownId, label: `${godown.godownName || godown.godownId} (${godown.godownId})` }))]}
-                />
-              )}
-            </div>
-          )}/>
+          <ProductListBlocks items={[...allocationProducts.values()]} renderItem={product => {
+            const assigned = product.sources.reduce((sum, { row }) => sum + Number(row.quantity || 0), 0);
+            return <section key={product.productId} className="allocation-product-group">
+              <div className="allocation-product">
+                <OrderProduct item={product} hideComplimentary />
+                <span style={{ color: assigned === product.quantity ? 'var(--color-green)' : 'var(--color-red)' }}>
+                  {assigned} / {product.quantity} units assigned
+                </span>
+              </div>
+              {product.sources.map(({ row, index }, sourceIndex) => (
+                <div className="allocation-row" key={row.id}>
+                  <div className="allocation-product">
+                    <strong>Source {sourceIndex + 1}</strong>
+                    <div className="allocation-row-actions">
+                      <Button size="sm" variant="secondary" disabled={Number(row.quantity) < 2} onClick={() => setAllocationRows(rows => splitAllocation(rows, index, crypto.randomUUID()))}>Split quantity</Button>
+                      {product.sources.length > 1 && <Button size="sm" variant="secondary" onClick={() => setAllocationRows(rows => rows.filter((_, rowIndex) => rowIndex !== index))}>Remove source</Button>}
+                    </div>
+                  </div>
+                  <Input label={`Quantity — source ${sourceIndex + 1}`} type="number" min="1" step="1" value={row.quantity} onChange={event=>updateAllocationRow(index,{quantity:event.target.value})} />
+                  <Select
+                    label={`Dispatch from — source ${sourceIndex + 1}`}
+                    value={row.sourceType}
+                    onChange={(event) => updateAllocationRow(index, {
+                      sourceType: event.target.value,
+                      sourceLocationId: event.target.value === 'FACTORY' ? 'FACTORY' : '',
+                    })}
+                    options={[{ value: 'FACTORY', label: 'Factory' }, { value: 'GODOWN', label: 'Godown' }]}
+                  />
+                  {row.sourceType === 'GODOWN' && (
+                    <Select
+                      label={`Godown — source ${sourceIndex + 1}`}
+                      value={row.sourceLocationId === 'FACTORY' ? '' : row.sourceLocationId}
+                      onChange={(event) => updateAllocationRow(index, { sourceLocationId: event.target.value })}
+                      options={[{ value: '', label: 'Select Godown' }, ...godowns.map((godown) => ({ value: godown.godownId, label: `${godown.godownName || godown.godownId} (${godown.godownId})` }))]}
+                    />
+                  )}
+                </div>
+              ))}
+            </section>;
+          }}/>
         </div>
         </fieldset>
         <div className="allocation-actions">
