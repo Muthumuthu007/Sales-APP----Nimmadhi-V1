@@ -16,8 +16,7 @@ import {
   fetchLoadPlans, downloadLoadPlansExcel, fetchOutlets, fetchGodowns,
   fetchLoadPlanFulfillment, saveLoadPlanFulfillment,
 } from '../api/manager';
-import api from '../api/axios';
-import { isDirectOutletPlan, outletLabel } from '../utils/outlets';
+import { outletLabel } from '../utils/outlets';
 import './LoadPlans.css';
 import UndoPlanButton from '../components/UndoPlanButton';
 
@@ -216,48 +215,6 @@ const LoadPlans = () => {
     }
   };
 
-  const [directPlan, setDirectPlan] = useState(null);
-  const [directData, setDirectData] = useState(null);
-  const [directBusy, setDirectBusy] = useState(false);
-  const [directError, setDirectError] = useState('');
-
-  const loadDirect = async (plan) => {
-    setDirectBusy(true);
-    setDirectError('');
-    try {
-      setDirectData(await fetchLoadPlanFulfillment(plan.loadPlanId, plan.orderId));
-    } catch (err) {
-      setDirectError(err.response?.data?.error || 'Unable to load the dispatch items.');
-    } finally {
-      setDirectBusy(false);
-    }
-  };
-
-  const updateDirect = async (line) => {
-    setDirectBusy(true);
-    setDirectError('');
-    try {
-      const { loadPlanId, orderId } = directPlan;
-      if (line) {
-        await api.post(`/load-plans/${encodeURIComponent(loadPlanId)}/direct-dispatch/${encodeURIComponent(orderId)}/${encodeURIComponent(line.lineId)}`, {
-          quantity: Number(line.quantity) - Number(line.dispatchedQty || 0),
-        });
-      } else {
-        const items = planItems({ ...directPlan, items: directData.items });
-        const rows = items.map(item => ({ ...item, sourceType: 'FACTORY' }));
-        const { allocations, error: assignmentError } = allocationPayload(items, rows);
-        if (assignmentError || !allocations?.length) throw new Error(assignmentError || 'No approved products to assign.');
-        await saveLoadPlanFulfillment(loadPlanId, { orderId, allocations, onlyIfUnassigned: true });
-      }
-      await loadDirect(directPlan);
-      setReloadKey(key => key + 1);
-    } catch (err) {
-      setDirectError(err.response?.data?.error || err.message || 'Unable to update dispatch.');
-    } finally {
-      setDirectBusy(false);
-    }
-  };
-
   const planActions = row => (
       <div className="load-plan-actions">
         <Button
@@ -269,11 +226,6 @@ const LoadPlans = () => {
         </Button>
         {activeTab === 'APPROVED' ? (
           <>
-            {isDirectOutletPlan(row) && !row.vehicleLoadId && (
-              <Button writeAction onClick={() => { setDirectPlan(row); setDirectData(null); void loadDirect(row); }}>
-                Dispatch
-              </Button>
-            )}
             <Button writeAction variant="secondary" className="assign-source-button" onClick={() => openAllocation(row)}>
               Assign source
             </Button>
@@ -371,27 +323,6 @@ const LoadPlans = () => {
           </CardContent>
         )}
       </Card>
-
-      <Modal isOpen={Boolean(directPlan)} onClose={() => !directBusy && setDirectPlan(null)}
-        title={directPlan ? `Dispatch ${directPlan.displayId || compactId(directPlan.loadPlanId)}` : ''}>
-        {directError && <p role="alert">{directError}</p>}
-        {directBusy && <p role="status">Updating dispatch…</p>}
-        {directData && !directData.fulfillments?.length && (
-          <Button writeAction disabled={directBusy} onClick={() => updateDirect()}>
-            Use Factory for all products
-          </Button>
-        )}
-        {directData?.fulfillments?.map(line => {
-          const remaining = Number(line.quantity) - Number(line.dispatchedQty || 0);
-          return <div key={line.lineId} className="allocation-product-group">
-            <OrderProduct item={line} hideComplimentary />
-            <span>{line.dispatchedQty || 0} / {line.quantity} dispatched</span>
-            {remaining > 0 && (line.sourceType === 'FACTORY'
-              ? <Button writeAction disabled={directBusy} onClick={() => updateDirect(line)}>Confirm dispatch of {remaining}</Button>
-              : <span>Assigned to {outletLabel(line.sourceLocationId, outlets)} for dispatch</span>)}
-          </div>;
-        })}
-      </Modal>
 
       <Modal
         className="allocation-dialog"

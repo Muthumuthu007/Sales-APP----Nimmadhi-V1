@@ -248,8 +248,8 @@ const OrderDetails = () => {
       setSuccessMsg('Order approval processed successfully!');
       
       // Delay brief then fall back uniformly
-      setTimeout(() => navigate(isDirectOutletPlan(order) && canAccessAdminPath(adminAccess, '/load-plans')
-        ? '/load-plans' : '/orders'), 2000);
+      setTimeout(() => navigate(isDirectOutletPlan(order) && canAccessAdminPath(adminAccess, '/dispatch-plans')
+        ? '/dispatch-plans' : '/orders'), 2000);
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Approval processing failed.');
       setIsSubmitting(false); // only re-enable on failure
