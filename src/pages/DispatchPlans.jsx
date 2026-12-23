@@ -9,7 +9,7 @@ import api from '../api/axios';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, MapPin, RefreshCw, Truck } from 'lucide-react';
 import { fetchDispatchPlans, fetchGodowns, fetchOutlets, manuallyDispatchFulfillment } from '../api/manager';
-import { outletLabel } from '../utils/outlets';
+import { isDirectOutletPlan, outletLabel } from '../utils/outlets';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardHeader } from '../components/ui/Card';
 import { Modal } from '../components/ui/Modal';
@@ -59,7 +59,7 @@ export default function DispatchPlans({ pendingOnly = false, outletFilter = '', 
   const visibleLines = lines.filter((line) => !outletFilter || outletLabel(line.destinationOutletId, outlets).toLowerCase().includes(outletFilter.toLowerCase()));
   const groupedLines = dispatchGroups(newestFirst(visibleLines, ...(showCompleted ? ['dispatchedAt', 'createdAt'] : ['createdAt'])));
   const lineActions = line => (<div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-      {!godownMode && line.sourceType === 'FACTORY' && !line.vehicleLoadId && !Number(line.dispatchedQty || 0) && !pendingOnly && <span>Add this plan in Create Load</span>}
+      {!godownMode && line.sourceType === 'FACTORY' && !line.vehicleLoadId && !Number(line.dispatchedQty || 0) && !pendingOnly && <span>{isDirectOutletPlan({ ...line, outletId: line.destinationOutletId }) ? 'Dispatch from Load Plans' : 'Add this plan in Create Load'}</span>}
       {!godownMode && line.sourceType === 'GODOWN' && <span>Assigned to godown</span>}
       {(godownMode || (!line.vehicleLoadId && line.sourceType==='FACTORY' && (pendingOnly || lines.some(other=>other.orderId===line.orderId && other.loadPlanId===line.loadPlanId && Number(other.dispatchedQty || 0)>0)))) && Number(line.dispatchedQty || 0) < Number(line.quantity || 0) && <Button writeAction variant="primary" onClick={() => { setDispatchError(''); setDispatchQuantity(String(Number(line.quantity || 0) - Number(line.dispatchedQty || 0))); setSelectedLine(line); }}><Truck size={17} /> Mark dispatched</Button>}
       {!godownMode && !line.vehicleLoadId && line.sourceType === 'FACTORY' && Number(line.dispatchedQty || 0) > 0 && <UndoPlanButton plan={line} action="dispatch" onUndone={load} />}

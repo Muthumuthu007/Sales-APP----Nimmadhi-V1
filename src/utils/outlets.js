@@ -11,3 +11,8 @@ export const isNimmadhiOutlet = (outlet) => (
   Boolean(outlet?.isNimmadhiOutlet)
   || String(outlet?.outletId || outlet?.id || outlet || '').toUpperCase().startsWith('NIM')
 );
+
+export const isDirectOutletPlan = (plan) => (
+  isNimmadhiOutlet(plan?.outletId) && !String(plan?.outletId).toUpperCase().startsWith('NIMST-')
+  && !plan?.emergencyReplacement
+);

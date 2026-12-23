@@ -1,7 +1,7 @@
 import ProductCode from '../components/ProductCode';
 import {orderContents} from '../utils/orderContents';
 import {AuthContext} from '../context/AuthContext';
-import {isReadOnlyAdmin} from '../auth/adminAccess';
+import {canAccessAdminPath,isReadOnlyAdmin} from '../auth/adminAccess';
 import ProductMrp from '../components/ProductMrp';
 import './OrderDetails.css';
 import GroupedProductPicker from '../components/GroupedProductPicker';
@@ -19,7 +19,7 @@ import { LoadingState, ErrorState } from '../components/ui/StateContainers';
 import { fetchAllOrders, approveOrder, rejectOrder, fetchOutlets, fetchLoadPlans, fetchOutletStockForApproval, fetchGodowns, fetchGodownStock } from '../api/manager';
 import api from '../api/axios';
 import UndoPlanButton from '../components/UndoPlanButton';
-import { outletLabel } from '../utils/outlets';
+import { isDirectOutletPlan, outletLabel } from '../utils/outlets';
 
 const OrderDetails = () => {
   const {adminAccess}=React.useContext(AuthContext);
@@ -248,7 +248,8 @@ const OrderDetails = () => {
       setSuccessMsg('Order approval processed successfully!');
       
       // Delay brief then fall back uniformly
-      setTimeout(() => navigate('/orders'), 2000);
+      setTimeout(() => navigate(isDirectOutletPlan(order) && canAccessAdminPath(adminAccess, '/load-plans')
+        ? '/load-plans' : '/orders'), 2000);
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Approval processing failed.');
       setIsSubmitting(false); // only re-enable on failure
