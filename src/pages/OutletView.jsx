@@ -1546,8 +1546,8 @@ const OutletView = () => {
         {activeTab === 'REPORTS' && isGodown && <GodownReports />}
         {activeTab === 'REPORTS' && isGodown === false && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%' }}>
-            {reportView.startsWith('outlet-stock-sales:') ? <OutletStockSalesReport key={reportView} period={reportView.split(':')[1]} outletId={outletId} catalogue={productOptions} onBack={()=>setReportView('list')}/> : isStall || reportView.startsWith('stock:') ? <StockMovementReport key={reportView} period={reportView.split(':')[1] || 'daily'} outletId={outletId} catalogue={productOptions} onBack={isStall?undefined:()=>setReportView('list')}/> : reportView === 'list' ? (
-              <OutletReportMenu ownOutlet={ownedShowroomSales} onOpen={view=>{setReportView(view);setReportData(null);setReportError(null);}}/>
+            {reportView.startsWith('outlet-stock-sales:') ? <OutletStockSalesReport key={reportView} period={reportView.split(':')[1]} outletId={outletId} catalogue={productOptions} onBack={()=>setReportView('list')}/> : reportView.startsWith('stock:') ? <StockMovementReport key={reportView} period={reportView.split(':')[1] || 'daily'} outletId={outletId} catalogue={productOptions} onBack={()=>setReportView('list')}/> : reportView === 'list' ? (
+              <OutletReportMenu ownOutlet={isStall || ownedShowroomSales} isStall={isStall} onOpen={view=>{setReportView(view);setReportData(null);setReportError(null);}}/>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                 <div style={{ 
