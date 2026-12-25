@@ -44,7 +44,7 @@ export default function VehicleLoads({creating=false,history=false,onChanged}){
   if(!chosen.length)return;setBusy(true);setError('');setMessage('');requestId.current ||= crypto.randomUUID();
   try{const result=await api.post('/vehicle-loads',{requestId:requestId.current,plans:chosen.map(({orderId,loadPlanId})=>({orderId,loadPlanId})),vehicleNumber:vehicle,driverName:driver},{timeout:120000});setMessage(`${result.load.loadNumber} created · ${result.load.quantity} pieces. Open Dispatch Plans to dispatch this load.`);setSelected([]);setVehicle('');setDriver('');requestId.current=null;await load();}catch(err){setError(err.response?.data?.error || 'Unable to confirm the save. Retry with the same selection or refresh to check saved loads.');}finally{setBusy(false);}
  };
- const act=async()=>{if(!confirmation)return;setBusy(true);setError('');try{const {load:row,action}=confirmation;const result=await api.post(`/vehicle-loads/${row.loadId}/${action}`,{},{timeout:120000});setMessage(result.message);setConfirmation(null);await load();onChanged?.();}catch(err){const message=err.response?.data?.error || 'Unable to confirm this action. Refresh and retry.';await load();setConfirmation(null);setError(message);}finally{setBusy(false);}};
+ const act=async()=>{if(!confirmation)return;setBusy(true);setError('');try{const {load:row,action,line}=confirmation;const result=await api.post(`/vehicle-loads/${row.loadId}/${action}`,line ? {lineKey: lineIdentity(line)} : {},{timeout:120000});setMessage(result.message);setConfirmation(null);await load();onChanged?.();}catch(err){const message=err.response?.data?.error || 'Unable to confirm this action. Refresh and retry.';await load();setConfirmation(null);setError(message);}finally{setBusy(false);}};
  const [editing, setEditing] = useState(null);
  const [editError, setEditError] = useState('');
  const openEdit = (row) => {
@@ -92,11 +92,29 @@ export default function VehicleLoads({creating=false,history=false,onChanged}){
    setExportingLoadId(null);
   }
  };
- const details=row=><div className="vehicle-load-plans">{row.plans.map(plan=><details key={identity(plan)} open><summary>Order {plan.orderNumber || plan.orderId} · Plan {plan.planNumber || plan.loadPlanId} · {outletLabel(plan.outletId, outlets)}</summary><OrderContentsColumns items={plan.items} assignedOnly/><OtherSourceAssignments items={plan.godownAssignments} source="Godown" outlets={outlets} godowns={godowns}/></details>)}</div>;
+ const lineIdentity = item => `${item.PK}|${item.SK}`;
+ const isManuallyDispatched = (row, item) => row.manualDispatchedLines?.includes(lineIdentity(item));
+ const remainingQuantity = row => row.plans.flatMap(plan => plan.items)
+  .reduce((sum, item) => sum + (isManuallyDispatched(row, item) ? 0 : Number(item.quantity)), 0);
+ const details = (row, showActions = false) => <div className="vehicle-load-plans">
+  {row.plans.map(plan => <details key={identity(plan)} open>
+   <summary>Order {plan.orderNumber || plan.orderId} · Plan {plan.planNumber || plan.loadPlanId} · {outletLabel(plan.outletId, outlets)}</summary>
+   <OrderContentsColumns items={plan.items} assignedOnly />
+   {showActions && row.status === 'READY' && !row.qrScannedCount && <ul className="vehicle-load-product-actions">
+    {plan.items.map(item => <li key={lineIdentity(item)}>
+     <span>{item.productName || item.productId} · {item.quantity} pieces</span>
+     {isManuallyDispatched(row, item) ? <strong>Dispatched</strong> :
+      <Button writeAction size="sm" variant="secondary" disabled={busy}
+       onClick={() => setConfirmation({load: row, action: 'dispatch', line: item})}>Dispatch product</Button>}
+    </li>)}
+   </ul>}
+   <OtherSourceAssignments items={plan.godownAssignments} source="Godown" outlets={outlets} godowns={godowns} />
+  </details>)}
+ </div>;
  const loads=data.loads.filter(row=>history?row.status==='DISPATCHED':row.status==='READY'||row.status==='DISPATCHING'||row.qrSyncPending);
  return <section className="vehicle-loads">
  <Card><CardHeader title={creating?'Create Load':history?'Dispatched vehicle loads':'Vehicle loads awaiting dispatch'} action={<Button variant="secondary" onClick={load} disabled={loading||busy}>Refresh</Button>}/><CardContent>
- <p>{creating?'Select whole factory-assigned plans travelling in the same vehicle. The admin decides vehicle capacity. Godown assignments stay separate.':history?'Each load retains its orders, products and dispatch history.':'Review the included orders, then dispatch the entire vehicle load in one action.'}</p>
+ <p>{creating?'Select whole factory-assigned plans travelling in the same vehicle. The admin decides vehicle capacity. Godown assignments stay separate.':history?'Each load retains its orders, products and dispatch history.':'Dispatch individual product lines or dispatch all remaining products together.'}</p>
  {error&&<p role="alert" className="vehicle-load-error">{error}</p>}{message&&<p role="status">{message}</p>}
  {loading?<p role="status">Loading vehicle loads…</p>:<>
  {creating&&<><div className="vehicle-load-form"><Input label="Vehicle number (optional)" value={vehicle} maxLength={80} disabled={busy} onChange={e=>{requestId.current=null;setVehicle(e.target.value);}}/><Input label="Driver name (optional)" value={driver} maxLength={150} disabled={busy} onChange={e=>{requestId.current=null;setDriver(e.target.value);}}/></div>
@@ -105,7 +123,7 @@ export default function VehicleLoads({creating=false,history=false,onChanged}){
  <div className="vehicle-load-total"><strong>{chosen.length} plans selected · {total} factory pieces · {accessoryTotal == null ? 'Accessory count unavailable' : `${accessoryTotal} accessories included`}</strong><Button writeAction disabled={busy||!chosen.length} onClick={create}>{busy?'Saving…':'Create load'}</Button></div>
  <h3>Loads ready for dispatch</h3></>}
  {!loads.length&&<p>No {history?'dispatched':'ready'} vehicle loads.</p>}
- <div className="vehicle-load-cards">{newestFirst(loads, ...(history ? ['dispatchedAt', 'createdAt'] : ['createdAt'])).map(row=><article className="vehicle-load-card" key={row.loadId}><header><div><h3>{row.loadNumber}</h3><span>{row.plans.length} plans · {row.quantity} pieces · {row.status}</span><p>{row.vehicleNumber || 'Vehicle not recorded'}{row.driverName&&` · ${row.driverName}`}</p>{row.dispatchedAt&&<small>Dispatched {new Date(row.dispatchedAt).toLocaleString('en-IN')} by {row.dispatchedBy}</small>}</div><div className="vehicle-load-dispatch-options"><Button type="button" variant="secondary" disabled={Boolean(exportingLoadId)} onClick={() => downloadExcel(row)}>{exportingLoadId === row.loadId ? 'Preparing Excel…' : 'Download Excel'}</Button>{!creating&&!history&&<><Button writeAction variant="secondary" onClick={()=>setConfirmation({load:row,action:row.status==='CANCELLED'?'cancel':'dispatch'})} disabled={busy}>{row.qrSyncPending?'Finish QR synchronization':row.status==='DISPATCHING'?'Resume dispatch':'Dispatch manually'}</Button>{row.status==='READY'&&<Button writeAction onClick={()=>setQrLoad(row)} disabled={busy}>Scan QR · {row.qrScannedCount || 0}/{row.quantity}</Button>}</>}{creating&&row.status==='READY'&&<Button writeAction variant="secondary" onClick={()=>openEdit(row)} disabled={busy}>Edit Load</Button>}{creating&&row.status==='READY'&&<Button writeAction variant="secondary" onClick={()=>setConfirmation({load:row,action:'cancel'})} disabled={busy}>Cancel load</Button>}</div></header>{details(row)}</article>)}</div>
+ <div className="vehicle-load-cards">{newestFirst(loads, ...(history ? ['dispatchedAt', 'createdAt'] : ['createdAt'])).map(row=><article className="vehicle-load-card" key={row.loadId}><header><div><h3>{row.loadNumber}</h3><span>{row.plans.length} plans · {row.quantity} pieces · {row.status}</span><p>{row.vehicleNumber || 'Vehicle not recorded'}{row.driverName&&` · ${row.driverName}`}</p>{row.dispatchedAt&&<small>Dispatched {new Date(row.dispatchedAt).toLocaleString('en-IN')} by {row.dispatchedBy}</small>}</div><div className="vehicle-load-dispatch-options"><Button type="button" variant="secondary" disabled={Boolean(exportingLoadId)} onClick={() => downloadExcel(row)}>{exportingLoadId === row.loadId ? 'Preparing Excel…' : 'Download Excel'}</Button>{!creating&&!history&&<><Button writeAction variant="secondary" onClick={()=>setConfirmation({load:row,action:row.status==='CANCELLED'?'cancel':'dispatch'})} disabled={busy}>{row.qrSyncPending?'Finish QR synchronization':row.status==='DISPATCHING'?'Resume dispatch':row.manualDispatchedLines?.length?'Dispatch remaining products':'Dispatch entire load manually'}</Button>{row.status==='READY'&&!row.manualDispatchedLines?.length&&<Button writeAction onClick={()=>setQrLoad(row)} disabled={busy}>Scan QR · {row.qrScannedCount || 0}/{row.quantity}</Button>}</>}{creating&&row.status==='READY'&&!row.manualDispatchedLines?.length&&<Button writeAction variant="secondary" onClick={()=>openEdit(row)} disabled={busy}>Edit Load</Button>}{creating&&row.status==='READY'&&!row.manualDispatchedLines?.length&&<Button writeAction variant="secondary" onClick={()=>setConfirmation({load:row,action:'cancel'})} disabled={busy}>Cancel load</Button>}</div></header>{details(row, !creating && !history)}</article>)}</div>
  </>}
  </CardContent></Card>
  <Modal isOpen={Boolean(editing)} onClose={() => !busy && setEditing(null)}
@@ -152,7 +170,7 @@ export default function VehicleLoads({creating=false,history=false,onChanged}){
  </Modal>
  <Modal className="vehicle-qr-dialog" isOpen={Boolean(qrLoad)} onClose={()=>{if(!qrBusy){setQrLoad(null);load();}}} title={qrLoad?`Scan QR — ${qrLoad.loadNumber}`:''}>{qrLoad&&<VehicleLoadQR load={qrLoad} outlets={outlets} godowns={godowns} onBusyChange={setQrBusy} onDone={()=>{setQrLoad(null);load();onChanged?.();}}/>}</Modal>
  <Modal isOpen={Boolean(confirmation)} onClose={()=>!busy&&setConfirmation(null)} title={confirmation?`${confirmation.action==='dispatch'?'Dispatch':'Cancel'} ${confirmation.load.loadNumber}`:''}>
- {confirmation&&<><p>{confirmation.action==='dispatch'?`Dispatch all ${confirmation.load.quantity} pieces across ${confirmation.load.plans.length} plans? All included factory assignments are dispatched under this load.`:'Cancel this load and release its plans so the admin can create a different load?'} </p>{details(confirmation.load)}{error&&<p role="alert">{error}</p>}<div className="vehicle-load-total"><Button variant="secondary" disabled={busy} onClick={()=>setConfirmation(null)}>Back</Button><Button writeAction disabled={busy} onClick={act}>{busy?'Saving…':confirmation.action==='dispatch'?'Confirm entire load dispatch':'Confirm cancellation'}</Button></div></>}
+ {confirmation&&<><p>{confirmation.line ? `Dispatch ${confirmation.line.quantity} pieces of ${confirmation.line.productName || confirmation.line.productId}?` : confirmation.action==='dispatch'?`Dispatch all ${remainingQuantity(confirmation.load)} remaining pieces under this load?`:'Cancel this load and release its plans so the admin can create a different load?'} </p>{!confirmation.line && details(confirmation.load)}{error&&<p role="alert">{error}</p>}<div className="vehicle-load-total"><Button variant="secondary" disabled={busy} onClick={()=>setConfirmation(null)}>Back</Button><Button writeAction disabled={busy} onClick={act}>{busy?'Saving…':confirmation.line?'Confirm product dispatch':confirmation.action==='dispatch'?'Confirm dispatch':'Confirm cancellation'}</Button></div></>}
  </Modal>
  </section>;
 }
