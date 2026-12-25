@@ -1,6 +1,10 @@
 export function combineAllocationSources(rows) {
  const sources = new Map();
  for (const row of rows) {
+  if (row.locked) {
+   sources.set(Symbol(), { ...row, quantity: Number(row.quantity) });
+   continue;
+  }
   const key = JSON.stringify([row.productId, row.sourceType, row.sourceLocationId]);
   const existing = sources.get(key);
   if (existing) existing.quantity += Number(row.quantity);
@@ -11,7 +15,7 @@ export function combineAllocationSources(rows) {
 
 export function splitAllocation(rows, index, id) {
  const row=rows[index], quantity=Number(row?.quantity);
- if(!row || !Number.isSafeInteger(quantity) || quantity<2) return rows;
+ if(!row || row.locked || !Number.isSafeInteger(quantity) || quantity<2) return rows;
  const next={...row,id,quantity:Math.floor(quantity/2),sourceType:row.sourceType==='FACTORY'?'GODOWN':'FACTORY',sourceLocationId:row.sourceType==='FACTORY'?'':'FACTORY'};
  return rows.flatMap((item,i)=>i===index?[{...item,quantity:Math.ceil(quantity/2)},next]:[item]);
 }

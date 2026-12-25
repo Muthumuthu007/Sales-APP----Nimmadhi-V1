@@ -150,6 +150,7 @@ const LoadPlans = () => {
           productId: line.productId,
           productName: line.productName || line.productId,
           quantity: Number(line.quantity || 0),
+          locked: Number(line.dispatchedQty || 0) > 0 || Number(line.receivedQty || 0) > 0,
           sourceType: line.sourceType,
           sourceLocationId: line.sourceLocationId || 'FACTORY',
         })),...resolvedItems.filter(item=>!lines.some(line=>line.productId===item.productId)).map(item=>({...item,sourceType:'FACTORY',sourceLocationId:'FACTORY'}))]));
@@ -348,14 +349,15 @@ const LoadPlans = () => {
               {product.sources.map(({ row, index }, sourceIndex) => (
                 <div className="allocation-row" key={row.id}>
                   <div className="allocation-product">
-                    <strong>Source {sourceIndex + 1}</strong>
+                    <strong>Source {sourceIndex + 1}{row.locked ? ' · Dispatch or receipt recorded' : ''}</strong>
                     <div className="allocation-row-actions">
-                      <Button size="sm" variant="secondary" disabled={Number(row.quantity) < 2} onClick={() => setAllocationRows(rows => splitAllocation(rows, index, crypto.randomUUID()))}>Split quantity</Button>
-                      {product.sources.length > 1 && <Button size="sm" variant="secondary" onClick={() => setAllocationRows(rows => rows.filter((_, rowIndex) => rowIndex !== index))}>Remove source</Button>}
+                      <Button size="sm" variant="secondary" disabled={row.locked || Number(row.quantity) < 2} onClick={() => setAllocationRows(rows => splitAllocation(rows, index, crypto.randomUUID()))}>Split quantity</Button>
+                      {!row.locked && product.sources.length > 1 && <Button size="sm" variant="secondary" onClick={() => setAllocationRows(rows => rows.filter((_, rowIndex) => rowIndex !== index))}>Remove source</Button>}
                     </div>
                   </div>
-                  <Input label={`Quantity — source ${sourceIndex + 1}`} type="number" min="1" step="1" value={row.quantity} onChange={event=>updateAllocationRow(index,{quantity:event.target.value})} />
+                  <Input disabled={row.locked} label={`Quantity — source ${sourceIndex + 1}`} type="number" min="1" step="1" value={row.quantity} onChange={event=>updateAllocationRow(index,{quantity:event.target.value})} />
                   <Select
+                    disabled={row.locked}
                     label={`Dispatch from — source ${sourceIndex + 1}`}
                     value={row.sourceType}
                     onChange={(event) => updateAllocationRow(index, {
@@ -366,6 +368,7 @@ const LoadPlans = () => {
                   />
                   {row.sourceType === 'GODOWN' && (
                     <Select
+                      disabled={row.locked}
                       label={`Godown — source ${sourceIndex + 1}`}
                       value={row.sourceLocationId === 'FACTORY' ? '' : row.sourceLocationId}
                       onChange={(event) => updateAllocationRow(index, { sourceLocationId: event.target.value })}
@@ -380,7 +383,7 @@ const LoadPlans = () => {
         </fieldset>
         <div className="allocation-actions">
           <Button variant="secondary" onClick={() => setAllocationPlan(null)} disabled={savingAllocation}>Cancel</Button>
-          <Button writeAction variant="primary" onClick={saveAllocation} disabled={savingAllocation || allocationLoading || allocationLoadFailed || allocationRows.length === 0}>{savingAllocation ? 'Saving...' : 'Save source assignments'}</Button>
+          <Button writeAction variant="primary" onClick={saveAllocation} disabled={savingAllocation || allocationLoading || allocationLoadFailed || !allocationRows.some(row => !row.locked)}>{savingAllocation ? 'Saving...' : 'Save source assignments'}</Button>
         </div>
       </Modal>
 
