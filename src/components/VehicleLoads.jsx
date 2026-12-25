@@ -123,7 +123,7 @@ export default function VehicleLoads({creating=false,history=false,onChanged}){
  <div className="vehicle-load-total"><strong>{chosen.length} plans selected · {total} factory pieces · {accessoryTotal == null ? 'Accessory count unavailable' : `${accessoryTotal} accessories included`}</strong><Button writeAction disabled={busy||!chosen.length} onClick={create}>{busy?'Saving…':'Create load'}</Button></div>
  <h3>Loads ready for dispatch</h3></>}
  {!loads.length&&<p>No {history?'dispatched':'ready'} vehicle loads.</p>}
- <div className="vehicle-load-cards">{newestFirst(loads, ...(history ? ['dispatchedAt', 'createdAt'] : ['createdAt'])).map(row=><article className="vehicle-load-card" key={row.loadId}><header><div><h3>{row.loadNumber}</h3><span>{row.plans.length} plans · {row.quantity} pieces · {row.status}</span><p>{row.vehicleNumber || 'Vehicle not recorded'}{row.driverName&&` · ${row.driverName}`}</p>{row.dispatchedAt&&<small>Dispatched {new Date(row.dispatchedAt).toLocaleString('en-IN')} by {row.dispatchedBy}</small>}</div><div className="vehicle-load-dispatch-options"><Button type="button" variant="secondary" disabled={Boolean(exportingLoadId)} onClick={() => downloadExcel(row)}>{exportingLoadId === row.loadId ? 'Preparing Excel…' : 'Download Excel'}</Button>{!creating&&!history&&<><Button writeAction variant="secondary" onClick={()=>setConfirmation({load:row,action:row.status==='CANCELLED'?'cancel':'dispatch'})} disabled={busy}>{row.qrSyncPending?'Finish QR synchronization':row.status==='DISPATCHING'?'Resume dispatch':row.manualDispatchedLines?.length?'Dispatch remaining products':'Dispatch entire load manually'}</Button>{row.status==='READY'&&!row.manualDispatchedLines?.length&&<Button writeAction onClick={()=>setQrLoad(row)} disabled={busy}>Scan QR · {row.qrScannedCount || 0}/{row.quantity}</Button>}</>}{creating&&row.status==='READY'&&!row.manualDispatchedLines?.length&&<Button writeAction variant="secondary" onClick={()=>openEdit(row)} disabled={busy}>Edit Load</Button>}{creating&&row.status==='READY'&&!row.manualDispatchedLines?.length&&<Button writeAction variant="secondary" onClick={()=>setConfirmation({load:row,action:'cancel'})} disabled={busy}>Cancel load</Button>}</div></header>{details(row, !creating && !history)}</article>)}</div>
+ <div className="vehicle-load-cards">{newestFirst(loads, ...(history ? ['dispatchedAt', 'createdAt'] : ['createdAt'])).map(row=><article className="vehicle-load-card" key={row.loadId}><header><div><h3>{row.loadNumber}</h3><span>{row.plans.length} plans · {row.quantity} pieces · {row.status}</span><p>{row.vehicleNumber || 'Vehicle not recorded'}{row.driverName&&` · ${row.driverName}`}</p>{row.dispatchedAt&&<small>Dispatched {new Date(row.dispatchedAt).toLocaleString('en-IN')} by {row.dispatchedBy}</small>}</div><div className="vehicle-load-dispatch-options"><Button type="button" variant="secondary" disabled={Boolean(exportingLoadId)} onClick={() => downloadExcel(row)}>{exportingLoadId === row.loadId ? 'Preparing Excel…' : 'Download Excel'}</Button>{!creating&&!history&&<><Button writeAction variant="secondary" onClick={()=>setConfirmation({load:row,action:row.status==='CANCELLED'?'cancel':'dispatch'})} disabled={busy}>{row.qrSyncPending?'Finish QR synchronization':row.status==='DISPATCHING'?'Resume dispatch':'Dispatch manually'}</Button>{row.status==='READY'&&!row.manualDispatchedLines?.length&&<Button writeAction onClick={()=>setQrLoad(row)} disabled={busy}>Scan QR · {row.qrScannedCount || 0}/{row.quantity}</Button>}</>}{creating&&row.status==='READY'&&!row.manualDispatchedLines?.length&&<Button writeAction variant="secondary" onClick={()=>openEdit(row)} disabled={busy}>Edit Load</Button>}{creating&&row.status==='READY'&&!row.manualDispatchedLines?.length&&<Button writeAction variant="secondary" onClick={()=>setConfirmation({load:row,action:'cancel'})} disabled={busy}>Cancel load</Button>}</div></header>{details(row, !creating && !history)}</article>)}</div>
  </>}
  </CardContent></Card>
  <Modal isOpen={Boolean(editing)} onClose={() => !busy && setEditing(null)}
@@ -169,8 +169,30 @@ export default function VehicleLoads({creating=false,history=false,onChanged}){
   </form>}
  </Modal>
  <Modal className="vehicle-qr-dialog" isOpen={Boolean(qrLoad)} onClose={()=>{if(!qrBusy){setQrLoad(null);load();}}} title={qrLoad?`Scan QR — ${qrLoad.loadNumber}`:''}>{qrLoad&&<VehicleLoadQR load={qrLoad} outlets={outlets} godowns={godowns} onBusyChange={setQrBusy} onDone={()=>{setQrLoad(null);load();onChanged?.();}}/>}</Modal>
- <Modal isOpen={Boolean(confirmation)} onClose={()=>!busy&&setConfirmation(null)} title={confirmation?`${confirmation.action==='dispatch'?'Dispatch':'Cancel'} ${confirmation.load.loadNumber}`:''}>
- {confirmation&&<><p>{confirmation.line ? `Dispatch ${confirmation.line.quantity} pieces of ${confirmation.line.productName || confirmation.line.productId}?` : confirmation.action==='dispatch'?`Dispatch all ${remainingQuantity(confirmation.load)} remaining pieces under this load?`:'Cancel this load and release its plans so the admin can create a different load?'} </p>{!confirmation.line && details(confirmation.load)}{error&&<p role="alert">{error}</p>}<div className="vehicle-load-total"><Button variant="secondary" disabled={busy} onClick={()=>setConfirmation(null)}>Back</Button><Button writeAction disabled={busy} onClick={act}>{busy?'Saving…':confirmation.line?'Confirm product dispatch':confirmation.action==='dispatch'?'Confirm dispatch':'Confirm cancellation'}</Button></div></>}
+ <Modal isOpen={Boolean(confirmation)} onClose={() => !busy && setConfirmation(null)}
+  title={confirmation ? `${confirmation.action === 'dispatch' ? 'Manual dispatch' : 'Cancel'} — ${confirmation.load.loadNumber}` : ''}>
+  {confirmation && <>
+   <p>{confirmation.line
+    ? `Dispatch ${confirmation.line.quantity} pieces of ${confirmation.line.productName || confirmation.line.productId}?`
+    : confirmation.action === 'cancel' ? 'Cancel this load and release its plans?'
+    : confirmation.load.status === 'READY' && !confirmation.load.qrScannedCount
+     ? 'Choose Dispatch product next to a product below, or dispatch all remaining products.'
+     : `Dispatch all ${remainingQuantity(confirmation.load)} remaining pieces under this load?`}</p>
+   {confirmation.action === 'dispatch' && !confirmation.line && confirmation.load.status === 'READY'
+    && confirmation.load.qrScannedCount > 0 && <p>Remove saved QR scans before dispatching individual products.</p>}
+   {!confirmation.line && details(confirmation.load, confirmation.action === 'dispatch')}
+   {error && <p role="alert">{error}</p>}
+   <div className="vehicle-load-total">
+    <Button variant="secondary" disabled={busy}
+     onClick={() => setConfirmation(confirmation.line ? { ...confirmation, line: null } : null)}>Back</Button>
+    <Button writeAction disabled={busy} onClick={act}>{busy ? 'Saving…'
+     : confirmation.line ? 'Confirm product dispatch'
+     : confirmation.action === 'cancel' ? 'Confirm cancellation'
+     : confirmation.load.qrSyncPending ? 'Finish QR synchronization'
+     : confirmation.load.status === 'DISPATCHING' ? 'Resume dispatch'
+     : 'Dispatch all remaining products'}</Button>
+   </div>
+  </>}
  </Modal>
  </section>;
 }
