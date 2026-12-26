@@ -16,17 +16,17 @@ export async function rejectOrder(orderId, payload) {
   return api.post(`/manager/orders/${orderId}/reject`, payload);
 }
 
-export async function fetchLoadPlans(type) {
-  return api.get(`/load-plans?type=${type}`);
+export async function fetchLoadPlans(type, stage) {
+  return api.get('/load-plans', { params: { type, stage } });
 }
 
 export async function dispatchLoadPlan(loadPlanId, payload) {
   return api.post(`/factory/loadplans/${loadPlanId}/dispatch`, payload);
 }
 
-export async function downloadLoadPlansExcel(type) {
+export async function downloadLoadPlansExcel(type, stage) {
   const endpoint = type === 'APPROVED' ? 'approved' : 'pending';
-  return api.get(`/load-plans/${endpoint}/download`, { responseType: 'blob' });
+  return api.get(`/load-plans/${endpoint}/download`, { responseType: 'blob', params: { stage } });
 }
 
 export async function fetchDispatchHistory() {

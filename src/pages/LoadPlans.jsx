@@ -35,9 +35,23 @@ const formatDateTime = (value) => {
   }).format(date);
 };
 
+const planTabs = [
+  {id: 'UNASSIGNED', label: 'Load Plans'},
+  {id: 'ASSIGNED', label: 'Assigned Plans'},
+  {id: 'FACTORY_SENT_GODOWN_PENDING', label: 'Factory dispatched, Godown pending'},
+  {id: 'FACTORY_DISPATCHED', label: 'Dispatched from Factory'},
+  {id: 'GODOWN_DISPATCHED', label: 'Dispatched from Godown'},
+  {id: 'PENDING', label: 'Pending Approval'},
+];
+
 const LoadPlans = () => {
   const [reloadKey, setReloadKey] = useState(0);
-  const [activeTab, setActiveTab] = useState('APPROVED'); // APPROVED or PENDING
+  const [activeTab, setActiveTab] = useState('UNASSIGNED');
+  const planType = activeTab === 'PENDING' ? 'PENDING' : 'APPROVED';
+  const stage = planType === 'APPROVED' ? activeTab : undefined;
+  const stageLabel = planTabs.find(tab => tab.id === activeTab)?.label;
+  const waitingForGodown = activeTab === 'FACTORY_SENT_GODOWN_PENDING';
+  const showSourceItems = activeTab === 'ASSIGNED' || waitingForGodown || activeTab.endsWith('_DISPATCHED');
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -84,7 +98,7 @@ const LoadPlans = () => {
       setLoading(true);
       setError(null);
       try {
-        const response = await fetchLoadPlans(activeTab);
+        const response = await fetchLoadPlans(planType, stage);
         if (isMounted) {
           // Flatten items recursively or assume the endpoint returns an array of structured mappings
           setPlans(Array.isArray(response) ? response : (response.loadPlans || response.data || []));
@@ -102,7 +116,7 @@ const LoadPlans = () => {
 
     loadData();
     return () => { isMounted = false; };
-  }, [activeTab, reloadKey]);
+  }, [planType, stage, reloadKey]);
 
   const planItems = (plan) => {
     if (!plan) return [];
@@ -182,6 +196,7 @@ const LoadPlans = () => {
       });
       setSuccessMsg(`Sources assigned for ${allocationPlan.displayId || compactId(allocationPlan.loadPlanId || allocationPlan.id)}.`);
       setAllocationPlan(null);
+      setReloadKey(key => key + 1);
     } catch (err) {
       setAllocationError(err.response?.data?.error || err.response?.data?.message || 'Unable to save source assignments.');
     } finally {
@@ -193,7 +208,7 @@ const LoadPlans = () => {
     setIsDownloading(true);
     setError(null);
     try {
-      const blob = await downloadLoadPlansExcel(activeTab);
+      const blob = await downloadLoadPlansExcel(planType, stage);
       // Create secure object URL from the raw blob
       const url = window.URL.createObjectURL(new Blob([blob]));
       const link = document.createElement('a');
@@ -225,13 +240,13 @@ const LoadPlans = () => {
         >
           View
         </Button>
-        {activeTab === 'APPROVED' ? (
+        {(['UNASSIGNED', 'ASSIGNED'].includes(activeTab) || waitingForGodown) ? (
           <>
             <Button writeAction variant="secondary" className="assign-source-button" onClick={() => openAllocation(row)}>
               Assign source
             </Button>
-            <UndoPlanButton plan={row} action="assignment" onUndone={() => setReloadKey((key) => key + 1)} />
-            <UndoPlanButton plan={row} action="approval" onUndone={() => setReloadKey((key) => key + 1)} />
+            {activeTab === 'ASSIGNED' && <UndoPlanButton plan={row} action="assignment" onUndone={() => setReloadKey(key => key + 1)} />}
+            {activeTab === 'UNASSIGNED' && <UndoPlanButton plan={row} action="approval" onUndone={() => setReloadKey(key => key + 1)} />}
           </>
         ) : (
           <span style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>-</span>
@@ -287,18 +302,12 @@ const LoadPlans = () => {
         <CardHeader title="Load plans"
           action={
             <div className="load-plan-tabs">
-              <Button
-                variant={activeTab === 'APPROVED' ? 'primary' : 'secondary'}
-                onClick={() => setActiveTab('APPROVED')}
-              >
-                Production Ready (Approved)
-              </Button>
-              <Button
-                variant={activeTab === 'PENDING' ? 'primary' : 'secondary'}
-                onClick={() => setActiveTab('PENDING')}
-              >
-                Awaiting (Pending)
-              </Button>
+              {planTabs.map(tab => (
+                <Button key={tab.id} variant={activeTab === tab.id ? 'primary' : 'secondary'}
+                  aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>
+                  {tab.label}
+                </Button>
+              ))}
             </div>
           }
         />
@@ -306,18 +315,18 @@ const LoadPlans = () => {
         {loading ? (
           <LoadingState />
         ) : error ? (
-          <ErrorState error={error} onRetry={() => setActiveTab(activeTab)} />
+          <ErrorState error={error} onRetry={() => setReloadKey(key => key + 1)} />
         ) : (
           <CardContent style={{ padding: 0 }}>
             <div className="order-summary-list load-plan-summary-list">
               {!visiblePlans.length && <p className="order-list-empty">No load plans found for this selection.</p>}
               {newestFirst(visiblePlans, 'createdAt').map(row => {
-                const items=row.items?.length?row.items:[row],contents=orderContents(items);
+                const items=row.items?.length?row.items:[row],contents=orderContents(items, {assignedOnly: showSourceItems});
                 return <article className="order-summary-card" key={row.loadPlanId}>
                   <div className="order-summary-heading"><div><strong className="order-summary-reference">{row.displayId || compactId(row.loadPlanId)}</strong><span className="order-summary-outlet">{outletLabel(row.outletId,outlets)}</span></div><span className="load-plan-order-reference">Order {row.orderDisplayId || '—'}</span></div>
                   <div className="order-summary-meta"><span>Created by <strong>{row.createdByName || 'Not recorded'}</strong></span><span>{formatDateTime(row.createdAt)}</span><span>{row.isCustomized?'Customized':'Standard'} order</span></div>
-                  <div className="order-summary-bottom"><div className="order-summary-counts"><span><strong>{contents.productTotal}</strong> ordered</span><span><strong>{contents.complimentaryTotal || contents.offerTotal}</strong> complimentary {contents.complimentaryTotal?'allocated':contents.offerTotal?'offered':'items'}{contents.complimentaryTotal>0 && contents.offerTotal>0?` · ${contents.offerTotal} additionally offered`:''}</span></div>{planActions(row)}</div>
-                  <details className="order-summary-details"><summary>View products and complimentary items</summary><div className="order-summary-contents"><section><h3>Products ordered</h3><OrderContentsColumn items={items}/></section><section><h3>Complimentary products</h3><OrderContentsColumn items={items} complimentary/></section></div></details>
+                  <div className="order-summary-bottom"><div className="order-summary-counts"><span><strong>{contents.productTotal}</strong> {waitingForGodown ? 'awaiting Godown dispatch' : activeTab === 'ASSIGNED' ? 'awaiting dispatch' : activeTab.endsWith('_DISPATCHED') ? 'dispatched' : 'ordered'}</span><span><strong>{contents.complimentaryTotal || contents.offerTotal}</strong> complimentary {contents.complimentaryTotal?'allocated':contents.offerTotal?'offered':'items'}{contents.complimentaryTotal>0 && contents.offerTotal>0?` · ${contents.offerTotal} additionally offered`:''}</span></div>{planActions(row)}</div>
+                  <details className="order-summary-details"><summary>View products and complimentary items</summary><div className="order-summary-contents"><section><h3>Products ordered</h3><OrderContentsColumn items={items} assignedOnly={showSourceItems}/></section><section><h3>Complimentary products</h3><OrderContentsColumn items={items} complimentary assignedOnly={showSourceItems}/></section></div></details>
                 </article>;
               })}
             </div>
@@ -397,11 +406,11 @@ const LoadPlans = () => {
           <div><span>Outlet</span><strong>{outletLabel(detailsPlan?.outletId, outlets)}</strong></div>
           <div><span>Order reference</span><strong>{detailsPlan?.orderDisplayId || compactId(detailsPlan?.orderId)}</strong></div>
           <div><span>Created</span><strong>{formatDateTime(detailsPlan?.createdAt)}</strong></div>
-          <div><span>Status</span><strong>{detailsPlan?.planType || activeTab}</strong></div>
+          <div><span>Status</span><strong>{stageLabel}</strong></div>
         </div>
         <div className="load-plan-detail-items">
           <h4>Items in this load plan</h4>
-<OrderContentsColumns items={detailsPlan?.items || []}/>
+<OrderContentsColumns items={detailsPlan?.items || []} assignedOnly={showSourceItems}/>
         </div>
       </Modal>
     </div>
